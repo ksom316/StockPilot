@@ -109,6 +109,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const { error } = await supabase.auth.signOut()
     if (error) throw error
+
+    // Clear the app state immediately instead of relying only on the auth event
+    // emitted by the Supabase client.
+    setSession(null)
+    setInitializationError(null)
+    setIsLoading(false)
   }, [])
 
   const value = useMemo<AuthContextValue>(

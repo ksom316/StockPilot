@@ -6,5 +6,5 @@ export const opportunityKeys = { snapshot: (businessId: string) => ["business-op
 export function useOpportunitySnapshot() {
   const { business, enabledModules, role } = useBusiness(); const businessId = business?.id ?? ""
   const enabled = Boolean(businessId && enabledModules.includes("smart_insights") && ["owner", "manager"].includes(role ?? ""))
-  return useQuery({ queryKey: opportunityKeys.snapshot(businessId), queryFn: () => fetchOpportunitySnapshot(businessId), enabled })
+  return useQuery({ queryKey: opportunityKeys.snapshot(businessId), queryFn: () => fetchOpportunitySnapshot(businessId), enabled, staleTime: 5 * 60 * 1000 })
 }
