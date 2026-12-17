@@ -29,6 +29,15 @@ describe("Business Opportunity Advisor", () => {
     const env = setup(); const response = await env.handler(request({ businessId: BUSINESS_ID, focus: "Explain this" })); const body = await response.json()
     expect(response.status).toBe(200); expect(body.opportunities[0].signalId).toBe(SIGNAL_ID); expect(body.opportunities[0].evidence[0].value).toBe("6.000"); expect(env.provider.calls[0].context.signals).toHaveLength(1)
   })
+  it("bounds Explain All context to only the requested eligible signals", async () => {
+    const secondId = "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002"
+    const secondSignal = { ...context.signals[0], signalId: secondId, type: "SALES_MOMENTUM" }
+    const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: secondId, explanation: "Review the selected signal.", suggestedActions: [], evidenceRefs: [], limitations: [] }] }
+    const env = setup({ provider, context: { ...context, signals: [...context.signals, secondSignal] } })
+    const response = await env.handler(request({ businessId: BUSINESS_ID, signalIds: [secondId] }))
+    expect(response.status).toBe(200)
+    expect(env.provider.calls[0].context.signals.map((signal) => signal.signalId)).toEqual([secondId])
+  })
   it("rejects fabricated signals and evidence", async () => {
     const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002", explanation: "x", suggestedActions: [], evidenceRefs: [], limitations: [] }] }
     const env = setup({ provider }); expect((await env.handler(request({ businessId: BUSINESS_ID }))).status).toBe(502)

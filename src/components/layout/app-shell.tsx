@@ -16,7 +16,7 @@ import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import { useProfileIdentity } from "@/features/profile/profile-identity"
 
 export function AppShell() {
-  const { session, user, signOut } = useAuth()
+  const { session, user, signOut, isLoading, initializationError, retryInitialization } = useAuth()
   const { business, enabledModules, role } = useBusiness()
   const { avatarId, avatarPath, displayName, error: profileError, isUpdating: isUpdatingAvatar, removeAvatar, updateAvatar, uploadAvatar } = useProfileIdentity(user?.id ?? null)
   const notificationItems = useNotificationSummary()
@@ -43,6 +43,14 @@ export function AppShell() {
     } finally {
       setIsSigningOut(false)
     }
+  }
+
+  if (isLoading) {
+    return <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground" role="status">Restoring your session…</div>
+  }
+
+  if (initializationError) {
+    return <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-center" role="alert"><p>{initializationError}</p><Button onClick={retryInitialization} variant="outline">Try again</Button></div>
   }
 
   if (!session || !business) {

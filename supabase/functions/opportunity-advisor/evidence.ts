@@ -14,8 +14,8 @@ export function buildOpportunityEvidence(context: OpportunityContext): Map<strin
   return registry
 }
 
-export function boundedAdvisorContext(context: OpportunityContext, selectedSignalId?: string): OpportunityContext {
-  const signals = selectedSignalId ? context.signals.filter((signal) => signal.signalId === selectedSignalId) : context.signals
+export function boundedAdvisorContext(context: OpportunityContext, selectedSignalId?: string, selectedSignalIds?: string[]): OpportunityContext {
+  const signals = selectedSignalId ? context.signals.filter((signal) => signal.signalId === selectedSignalId) : selectedSignalIds ? context.signals.filter((signal) => selectedSignalIds.includes(signal.signalId)) : context.signals
   return { ...context, signals: signals.slice(0, 20).map((signal) => ({ ...signal, product: { id: signal.product.id, name: signal.product.name, sku: signal.product.sku }, evidence: signal.evidence })) }
 }
 

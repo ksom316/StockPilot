@@ -24,7 +24,7 @@ export interface OpportunitySnapshot {
   signals: OpportunitySignal[]
 }
 
-export interface AdvisorRequest { businessId: string; signalId?: string; focus?: string }
+export interface AdvisorRequest { businessId: string; signalId?: string; signalIds?: string[]; focus?: string }
 export interface AdvisorEvidence { id: string; signalId: string; label: string; value: string }
 export interface AdvisorOpportunity { signalId: string; explanation: string; suggestedActions: string[]; evidenceRefs: string[]; limitations: string[]; evidence: AdvisorEvidence[] }
 export interface AdvisorResponse { requestId: string; summary: string; opportunities: AdvisorOpportunity[]; overallLimitations: string[] }

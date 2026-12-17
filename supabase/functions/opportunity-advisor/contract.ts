@@ -3,7 +3,7 @@ import { AnalystError } from "../ai-analyst/errors.ts"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SIGNAL_ID = /^[A-Z_]+:[0-9a-f-]{36}$/i
 
-export interface AdvisorRequest { businessId: string; signalId?: string; focus?: string }
+export interface AdvisorRequest { businessId: string; signalId?: string; signalIds?: string[]; focus?: string }
 export interface OpportunitySignal {
   signalId: string
   type: string
@@ -56,7 +56,7 @@ function strings(value: unknown, max: number, itemMax: number): string[] | null 
 export function parseAdvisorRequest(value: unknown): AdvisorRequest {
   if (!record(value)) throw new AnalystError(400, "INVALID_REQUEST", "Request body must be a JSON object.")
   const keys = Object.keys(value)
-  if (keys.some((key) => !["businessId", "signalId", "focus"].includes(key))) {
+  if (keys.some((key) => !["businessId", "signalId", "signalIds", "focus"].includes(key))) {
     throw new AnalystError(400, "INVALID_REQUEST", "Request body contains unsupported fields.")
   }
   if (typeof value.businessId !== "string" || !UUID.test(value.businessId)) {
@@ -65,10 +65,13 @@ export function parseAdvisorRequest(value: unknown): AdvisorRequest {
   if (value.signalId !== undefined && (typeof value.signalId !== "string" || !SIGNAL_ID.test(value.signalId))) {
     throw new AnalystError(400, "INVALID_REQUEST", "signalId is invalid.")
   }
+  if (value.signalIds !== undefined && (!Array.isArray(value.signalIds) || value.signalIds.length === 0 || value.signalIds.length > 20 || value.signalIds.some((id) => typeof id !== "string" || !SIGNAL_ID.test(id)) || new Set(value.signalIds).size !== value.signalIds.length || value.signalId !== undefined)) {
+    throw new AnalystError(400, "INVALID_REQUEST", "signalIds must contain 1 to 20 unique signal IDs and cannot be combined with signalId.")
+  }
   if (value.focus !== undefined && (typeof value.focus !== "string" || value.focus.trim().length === 0 || value.focus.trim().length > 500)) {
     throw new AnalystError(400, "INVALID_REQUEST", "focus must contain 1 to 500 characters.")
   }
-  return { businessId: value.businessId, signalId: value.signalId, focus: typeof value.focus === "string" ? value.focus.trim() : undefined }
+  return { businessId: value.businessId, signalId: value.signalId, signalIds: value.signalIds as string[] | undefined, focus: typeof value.focus === "string" ? value.focus.trim() : undefined }
 }
 
 function safeText(value: unknown, max: number): string | null {
