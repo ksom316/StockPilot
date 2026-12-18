@@ -11,6 +11,12 @@ const snapshot = { schemaVersion: 1, module: "smart_insights", disclaimer: "Reco
 describe("opportunity service", () => {
   beforeEach(() => { mocks.rpc.mockReset(); mocks.invoke.mockReset() })
   it("preserves deterministic priority and exact evidence strings", () => { expect(parseOpportunitySnapshot(snapshot).signals[0]).toMatchObject({ priority: "HIGH", evidence: { recordedSalesQuantity: "6.000" } }) })
+  it("shows the No Recorded Sales explanation in everyday language", () => {
+    const signalWithNoSales = { ...signal, summary: "Stock is on hand with no Recorded Sales in the completed observation period.", limitations: ["No Recorded Sales is not proof that stock cannot sell; activity outside StockPilot is unavailable."] }
+    const parsed = parseOpportunitySnapshot({ ...snapshot, signals: [signalWithNoSales] }).signals[0]
+    expect(parsed.summary).toBe("Stock is available, but no sales were recorded during this period.")
+    expect(parsed.limitations).toEqual(["No sales were recorded in StockPilot during this period. Customers may still be buying it elsewhere."])
+  })
   it("uses the Phase 11A RPC and Phase 11B function contracts", async () => { mocks.rpc.mockResolvedValue({ data: snapshot, error: null }); mocks.invoke.mockResolvedValue({ data: { requestId: "r1", summary: "Grounded", opportunities: [], overallLimitations: [] }, error: null }); await fetchOpportunitySnapshot("business-1"); await getOpportunityAdvice({ businessId: "business-1", signalId: signal.signalId }); expect(mocks.rpc).toHaveBeenCalledWith("get_business_opportunities", { p_business_id: "business-1" }); expect(mocks.invoke).toHaveBeenCalledWith("opportunity-advisor", { body: { businessId: "business-1", signalId: signal.signalId }, timeout: 60_000 }) })
   it("accepts the deployed Edge Function response for an individual explanation", async () => {
     const response = { requestId: "r1", summary: "Grounded", opportunities: [{ signalId: signal.signalId, explanation: "Recorded demand needs review.", suggestedActions: ["Check replenishment timing."], evidenceRefs: [`${signal.signalId}.evidence.recordedSalesQuantity`], limitations: ["Not a forecast."], evidence: [{ id: `${signal.signalId}.evidence.recordedSalesQuantity`, signalId: signal.signalId, label: "recordedSalesQuantity", value: "6.000" }] }], overallLimitations: ["Based on recorded StockPilot data."] }

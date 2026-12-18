@@ -2,6 +2,10 @@ import { AnalystError } from "../ai-analyst/errors.ts"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SIGNAL_ID = /^[A-Z_]+:[0-9a-f-]{36}$/i
+const NO_RECORDED_SALES_LIMITATION = "No Recorded Sales is not proof that stock cannot sell; activity outside StockPilot is unavailable."
+const SIMPLE_NO_RECORDED_SALES_LIMITATION = "No sales were recorded in StockPilot during this period. Customers may still be buying it elsewhere."
+const NO_RECORDED_SALES_SUMMARY = "Stock is on hand with no Recorded Sales in the completed observation period."
+const SIMPLE_NO_RECORDED_SALES_SUMMARY = "Stock is available, but no sales were recorded during this period."
 
 export interface AdvisorRequest { businessId: string; signalId?: string; signalIds?: string[]; focus?: string }
 export interface OpportunitySignal {
@@ -78,6 +82,12 @@ function safeText(value: unknown, max: number): string | null {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max ? value.trim() : null
 }
 
+function plainOpportunityText(value: string) {
+  if (value === NO_RECORDED_SALES_LIMITATION) return SIMPLE_NO_RECORDED_SALES_LIMITATION
+  if (value === NO_RECORDED_SALES_SUMMARY) return SIMPLE_NO_RECORDED_SALES_SUMMARY
+  return value
+}
+
 function hasPrivateKey(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasPrivateKey)
   if (!record(value)) return false
@@ -102,9 +112,9 @@ export function validateOpportunityContext(value: unknown): OpportunityContext {
       strings(raw.limitations, 5, 300) === null) {
       throw new AnalystError(500, "INTERNAL_ERROR", "The opportunity context is malformed.")
     }
-    signals.push({ signalId: raw.signalId, type: raw.type, priority: raw.priority, title, summary,
+    signals.push({ signalId: raw.signalId, type: raw.type, priority: raw.priority, title, summary: plainOpportunityText(summary),
       product: { id: raw.product.id, name: raw.product.name, sku: raw.product.sku }, observationPeriod: raw.observationPeriod,
-      comparisonPeriod: raw.comparisonPeriod, evidence: raw.evidence, limitations: strings(raw.limitations, 5, 300) as string[] })
+      comparisonPeriod: raw.comparisonPeriod, evidence: raw.evidence, limitations: (strings(raw.limitations, 5, 300) as string[]).map(plainOpportunityText) })
   }
   return { schemaVersion: 1, module: "smart_insights", disclaimer: typeof value.disclaimer === "string" ? value.disclaimer : "",
     periods: record(value.periods) ? value.periods : {}, modules: record(value.modules) ? value.modules : {},

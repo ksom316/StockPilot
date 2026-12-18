@@ -35,6 +35,12 @@ function setup(options: { provider?: FakeProvider; context?: unknown; contextErr
   return { provider, completions, logs, dependencies, handler: createOpportunityAdvisorHandler(dependencies, new Set(), { requestDeadlineMs: options.requestDeadlineMs ?? 1000, stageTimeouts: shortTimeouts }) }
 }
 function request(body: unknown) { return new Request("http://localhost", { method: "POST", headers: { Authorization: "Bearer token", "Content-Type": "application/json" }, body: JSON.stringify(body) }) }
+function expectSimpleEnglishPrompt(input: AnalystProviderInput) {
+  expect(input.systemInstructions).toContain("Use simple, everyday English")
+  expect(input.systemInstructions).toContain("Prefer short sentences")
+  expect(input.systemInstructions).toContain("Avoid technical or business jargon")
+  expect(input.systemInstructions).toContain("Give practical next steps")
+}
 
 describe("Business Opportunity Advisor", () => {
   it("uses deterministic signals and hydrates only trusted evidence", async () => {
@@ -45,14 +51,37 @@ describe("Business Opportunity Advisor", () => {
     expect(env.provider.calls[0].responseFormat?.json_schema.schema.properties.opportunities.items.properties.evidenceRefs.items.enum).toContain(`${SIGNAL_ID}.evidence.recordedSalesQuantity`)
     expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ result: "succeeded", returnedModel: "routed/test-model", finishReason: "stop" }))
   })
+  it("gives Individual Explain short, plain, evidence-based language", async () => {
+    const provider = new FakeProvider()
+    provider.response = { summary: "Stock is low compared with recent sales.", opportunities: [{ signalId: SIGNAL_ID, explanation: "This product has sold recently, and stock is low.", suggestedActions: ["Check recent sales before you decide when to reorder."], evidenceRefs: [`${SIGNAL_ID}.evidence.recordedSalesQuantity`], limitations: ["Past sales do not guarantee future sales."] }], overallLimitations: ["This uses only sales recorded in StockPilot."] }
+    const env = setup({ provider })
+    const response = await env.handler(request({ businessId: BUSINESS_ID, signalId: SIGNAL_ID }))
+    const body = await response.json()
+    expect(response.status).toBe(200)
+    expectSimpleEnglishPrompt(provider.calls[0])
+    expect(provider.calls[0].responseFormat?.json_schema.strict).toBe(true)
+    expect(body.opportunities[0]).toMatchObject({ explanation: "This product has sold recently, and stock is low.", evidenceRefs: [`${SIGNAL_ID}.evidence.recordedSalesQuantity`], evidence: [{ value: "6.000" }] })
+    expect(body.opportunities[0].explanation).not.toMatch(/\b(deterministic|observation period|market channels|leverage)\b/i)
+  })
   it("bounds Explain All context to only the requested eligible signals", async () => {
     const secondId = "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002"
     const secondSignal = { ...context.signals[0], signalId: secondId, type: "SALES_MOMENTUM" }
-    const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: secondId, explanation: "Review the selected signal.", suggestedActions: [], evidenceRefs: [], limitations: [] }] }
+    const provider = new FakeProvider(); provider.response = { summary: "Sales increased during the period.", opportunities: [{ signalId: secondId, explanation: "More units sold recently than in the earlier period.", suggestedActions: ["Check whether current stock will meet recent demand."], evidenceRefs: [`${secondId}.summary`], limitations: ["Past sales do not guarantee future sales."] }], overallLimitations: ["This uses only sales recorded in StockPilot."] }
     const env = setup({ provider, context: { ...context, signals: [...context.signals, secondSignal] } })
     const response = await env.handler(request({ businessId: BUSINESS_ID, signalIds: [secondId] }))
+    const body = await response.json()
     expect(response.status).toBe(200)
+    expectSimpleEnglishPrompt(provider.calls[0])
     expect(env.provider.calls[0].context.signals.map((signal) => signal.signalId)).toEqual([secondId])
+    expect(body.opportunities[0]).toMatchObject({ explanation: "More units sold recently than in the earlier period.", evidenceRefs: [`${secondId}.summary`] })
+    expect(body.opportunities[0].explanation).not.toMatch(/\b(deterministic|observation period|market channels|leverage)\b/i)
+  })
+  it("uses plain No Recorded Sales wording in the provider context", async () => {
+    const noSalesContext = { ...context, signals: [{ ...context.signals[0], type: "SLOW_MOVING_STOCK", summary: "Stock is on hand with no Recorded Sales in the completed observation period.", limitations: ["No Recorded Sales is not proof that stock cannot sell; activity outside StockPilot is unavailable."] }] }
+    const env = setup({ context: noSalesContext })
+    const response = await env.handler(request({ businessId: BUSINESS_ID, signalId: SIGNAL_ID }))
+    expect(response.status).toBe(200)
+    expect(env.provider.calls[0].context.signals[0]).toMatchObject({ summary: "Stock is available, but no sales were recorded during this period.", limitations: ["No sales were recorded in StockPilot during this period. Customers may still be buying it elsewhere."] })
   })
   it("diagnoses malformed provider response structure without logging its content", async () => {
     const provider = new FakeProvider(); provider.response = { summary: "private completion", opportunities: "malformed", overallLimitations: [], privateBusinessLabel: "private business" }

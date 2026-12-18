@@ -9,6 +9,16 @@ function stringValue(value: unknown, label: string): string { if (typeof value !
 function integer(value: unknown, label: string): number { if (typeof value !== "number" || !Number.isInteger(value)) throw new OpportunityDataError(`Business Opportunities returned an invalid ${label}.`); return value }
 function period(value: unknown, label: string) { const item = record(value, label); return { startDate: stringValue(item.startDate, `${label}.startDate`), endDate: stringValue(item.endDate, `${label}.endDate`), completedBusinessDates: integer(item.completedBusinessDates, `${label}.completedBusinessDates`) } }
 
+const NO_RECORDED_SALES_LIMITATION = "No Recorded Sales is not proof that stock cannot sell; activity outside StockPilot is unavailable."
+const SIMPLE_NO_RECORDED_SALES_LIMITATION = "No sales were recorded in StockPilot during this period. Customers may still be buying it elsewhere."
+const NO_RECORDED_SALES_SUMMARY = "Stock is on hand with no Recorded Sales in the completed observation period."
+const SIMPLE_NO_RECORDED_SALES_SUMMARY = "Stock is available, but no sales were recorded during this period."
+function plainOpportunityText(value: string) {
+  if (value === NO_RECORDED_SALES_LIMITATION) return SIMPLE_NO_RECORDED_SALES_LIMITATION
+  if (value === NO_RECORDED_SALES_SUMMARY) return SIMPLE_NO_RECORDED_SALES_SUMMARY
+  return value
+}
+
 function parseSignal(value: unknown): OpportunitySignal {
   const item = record(value, "signal"); const product = record(item.product, "product"); const evidence = record(item.evidence, "evidence")
   const type = stringValue(item.type, "type"); const priority = stringValue(item.priority, "priority")
@@ -17,7 +27,7 @@ function parseSignal(value: unknown): OpportunitySignal {
   if (!Array.isArray(item.limitations) || item.limitations.some((entry) => typeof entry !== "string")) throw new OpportunityDataError("Business Opportunities returned invalid limitations.")
   const safeEvidence: Record<string, string | number> = {}
   for (const [key, entry] of Object.entries(evidence)) if (typeof entry === "string" || typeof entry === "number") safeEvidence[key] = entry
-  return { signalId: stringValue(item.signalId, "signalId"), type: type as OpportunitySignal["type"], priority: priority as OpportunitySignal["priority"], title: stringValue(item.title, "title"), summary: stringValue(item.summary, "summary"), product: { id: stringValue(product.id, "product.id"), name: stringValue(product.name, "product.name"), sku: product.sku === null ? null : stringValue(product.sku, "product.sku") }, observationPeriod: period(item.observationPeriod, "observationPeriod"), comparisonPeriod: item.comparisonPeriod === null ? null : period(item.comparisonPeriod, "comparisonPeriod"), evidence: safeEvidence, limitations: item.limitations as string[] }
+  return { signalId: stringValue(item.signalId, "signalId"), type: type as OpportunitySignal["type"], priority: priority as OpportunitySignal["priority"], title: stringValue(item.title, "title"), summary: plainOpportunityText(stringValue(item.summary, "summary")), product: { id: stringValue(product.id, "product.id"), name: stringValue(product.name, "product.name"), sku: product.sku === null ? null : stringValue(product.sku, "product.sku") }, observationPeriod: period(item.observationPeriod, "observationPeriod"), comparisonPeriod: item.comparisonPeriod === null ? null : period(item.comparisonPeriod, "comparisonPeriod"), evidence: safeEvidence, limitations: (item.limitations as string[]).map(plainOpportunityText) }
 }
 
 export function parseOpportunitySnapshot(value: unknown): OpportunitySnapshot {
