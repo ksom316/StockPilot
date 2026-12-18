@@ -91,15 +91,18 @@ export function validateOpportunityContext(value: unknown): OpportunityContext {
   if (value.signals.length > 100 || JSON.stringify(value).length > 100_000 || hasPrivateKey(value)) throw new AnalystError(500, "INTERNAL_ERROR", "The opportunity context contains unsupported data.")
   const signals: OpportunitySignal[] = []
   for (const raw of value.signals) {
-    if (!record(raw) || typeof raw.signalId !== "string" || !SIGNAL_ID.test(raw.signalId) || typeof raw.type !== "string" ||
-      typeof raw.priority !== "string" || safeText(raw.title, 300) === null || safeText(raw.summary, 500) === null ||
+    if (!record(raw)) throw new AnalystError(500, "INTERNAL_ERROR", "The opportunity context is malformed.")
+    const title = safeText(raw.title, 300)
+    const summary = safeText(raw.summary, 500)
+    if (typeof raw.signalId !== "string" || !SIGNAL_ID.test(raw.signalId) || typeof raw.type !== "string" ||
+      typeof raw.priority !== "string" || title === null || summary === null ||
       !record(raw.product) || typeof raw.product.id !== "string" || typeof raw.product.name !== "string" ||
       (raw.product.sku !== null && typeof raw.product.sku !== "string") || !record(raw.evidence) ||
       !record(raw.observationPeriod) || (raw.comparisonPeriod !== null && !record(raw.comparisonPeriod)) ||
       strings(raw.limitations, 5, 300) === null) {
       throw new AnalystError(500, "INTERNAL_ERROR", "The opportunity context is malformed.")
     }
-    signals.push({ signalId: raw.signalId, type: raw.type, priority: raw.priority, title: raw.title.trim(), summary: raw.summary.trim(),
+    signals.push({ signalId: raw.signalId, type: raw.type, priority: raw.priority, title, summary,
       product: { id: raw.product.id, name: raw.product.name, sku: raw.product.sku }, observationPeriod: raw.observationPeriod,
       comparisonPeriod: raw.comparisonPeriod, evidence: raw.evidence, limitations: strings(raw.limitations, 5, 300) as string[] })
   }
@@ -124,11 +127,13 @@ export function validateProviderResponse(value: unknown): ProviderAdvisorRespons
   }
   const opportunities: AdvisorOpportunity[] = []
   for (const item of value.opportunities) {
-    if (!record(item) || typeof item.signalId !== "string" || !SIGNAL_ID.test(item.signalId) || safeText(item.explanation, 1200) === null ||
+    if (!record(item)) throw invalidProviderResponse()
+    const explanation = safeText(item.explanation, 1200)
+    if (typeof item.signalId !== "string" || !SIGNAL_ID.test(item.signalId) || explanation === null ||
       strings(item.suggestedActions, 3, 300) === null || strings(item.evidenceRefs, 8, 120) === null || strings(item.limitations, 4, 300) === null) {
       throw invalidProviderResponse()
     }
-    opportunities.push({ signalId: item.signalId, explanation: item.explanation.trim(), suggestedActions: strings(item.suggestedActions, 3, 300) as string[],
+    opportunities.push({ signalId: item.signalId, explanation, suggestedActions: strings(item.suggestedActions, 3, 300) as string[],
       evidenceRefs: strings(item.evidenceRefs, 8, 120) as string[], limitations: strings(item.limitations, 4, 300) as string[] })
   }
   return { summary, opportunities, overallLimitations }

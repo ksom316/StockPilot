@@ -17,7 +17,7 @@ export interface AnalystProviderResult {
 
 export interface AiProvider {
   assertConfigured(): void
-  analyze(input: AnalystProviderInput): Promise<AnalystProviderResult>
+  analyze(input: AnalystProviderInput, signal?: AbortSignal): Promise<AnalystProviderResult>
 }
 
 export interface OpenRouterConfig {
@@ -60,11 +60,15 @@ export class OpenRouterProvider implements AiProvider {
     }
   }
 
-  async analyze(input: AnalystProviderInput): Promise<AnalystProviderResult> {
+  async analyze(input: AnalystProviderInput, signal?: AbortSignal): Promise<AnalystProviderResult> {
     this.assertConfigured()
     const started = Date.now()
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs)
+    let providerTimedOut = false
+    const timer = setTimeout(() => { providerTimedOut = true; controller.abort() }, this.timeoutMs)
+    const onAbort = () => controller.abort(signal?.reason)
+    if (signal?.aborted) onAbort()
+    else signal?.addEventListener("abort", onAbort, { once: true })
     try {
       const response = await this.fetcher(`${this.baseUrl}/chat/completions`, {
         method: "POST",
@@ -177,12 +181,14 @@ export class OpenRouterProvider implements AiProvider {
       }
     } catch (error) {
       if (error instanceof AnalystError) throw error
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (error instanceof DOMException && error.name === "AbortError" && (providerTimedOut || !signal?.aborted)) {
         throw new AnalystError(504, "PROVIDER_TIMEOUT", "The AI provider timed out.")
       }
+      if (signal?.aborted) throw error
       throw new AnalystError(503, "PROVIDER_UNAVAILABLE", "The AI provider is unavailable.")
     } finally {
       clearTimeout(timer)
+      signal?.removeEventListener("abort", onAbort)
     }
   }
 }
