@@ -76,7 +76,8 @@ export class OpenRouterProvider implements AiProvider {
         body: JSON.stringify({
           model: this.config.model,
           temperature: 0,
-          response_format: { type: "json_object" },
+          response_format: input.responseFormat ?? { type: "json_object" },
+          ...(input.responseFormat?.type === "json_schema" ? { provider: { require_parameters: true } } : {}),
           messages: [
             { role: "system", content: input.systemInstructions },
             {
@@ -106,14 +107,40 @@ export class OpenRouterProvider implements AiProvider {
         })
       }
       const content = envelope.choices?.[0]?.message?.content
+      const returnedModel = typeof envelope.model === "string" ? envelope.model.slice(0, 200) : undefined
+      const finishReason = typeof envelope.choices?.[0]?.finish_reason === "string"
+        ? envelope.choices[0].finish_reason.slice(0, 80)
+        : undefined
       if (typeof content !== "string") {
         throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an invalid response.", {
           failureStage: "missing_text_content",
           httpStatus: response.status,
           configuredModel: this.config.model,
-          returnedModel: typeof envelope.model === "string" ? envelope.model : undefined,
-          finishReason: typeof envelope.choices?.[0]?.finish_reason === "string" ? envelope.choices[0].finish_reason : undefined,
+          returnedModel,
+          finishReason,
           responseContentType: response.headers.get("content-type") ?? undefined,
+        })
+      }
+      if (finishReason === "length") {
+        throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider response was incomplete.", {
+          failureStage: "output_truncated",
+          httpStatus: response.status,
+          configuredModel: this.config.model,
+          returnedModel,
+          finishReason,
+          responseContentType: response.headers.get("content-type") ?? undefined,
+          contentLength: content.length,
+        })
+      }
+      if (finishReason === "content_filter") {
+        throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider response was filtered.", {
+          failureStage: "output_filtered",
+          httpStatus: response.status,
+          configuredModel: this.config.model,
+          returnedModel,
+          finishReason,
+          responseContentType: response.headers.get("content-type") ?? undefined,
+          contentLength: content.length,
         })
       }
       let parsed: unknown
@@ -124,8 +151,8 @@ export class OpenRouterProvider implements AiProvider {
           failureStage: "content_not_json",
           httpStatus: response.status,
           configuredModel: this.config.model,
-          returnedModel: typeof envelope.model === "string" ? envelope.model : undefined,
-          finishReason: typeof envelope.choices?.[0]?.finish_reason === "string" ? envelope.choices[0].finish_reason : undefined,
+          returnedModel,
+          finishReason,
           responseContentType: response.headers.get("content-type") ?? undefined,
           contentLength: content.length,
         })
@@ -138,8 +165,8 @@ export class OpenRouterProvider implements AiProvider {
         diagnostics: {
           httpStatus: response.status,
           configuredModel: this.config.model,
-          returnedModel: typeof envelope.model === "string" ? envelope.model : undefined,
-          finishReason: typeof envelope.choices?.[0]?.finish_reason === "string" ? envelope.choices[0].finish_reason : undefined,
+          returnedModel,
+          finishReason,
           responseContentType: response.headers.get("content-type") ?? undefined,
           contentLength: content.length,
         },

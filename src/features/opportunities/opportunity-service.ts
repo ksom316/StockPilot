@@ -33,7 +33,12 @@ function parseAdvisorResponse(value: unknown): AdvisorResponse {
   return { requestId: item.requestId, summary: item.summary, opportunities, overallLimitations: item.overallLimitations.filter((x): x is string => typeof x === "string") }
 }
 
-async function errorDetails(error: { context?: unknown; code?: string }) { let code = error.code; let status: number | undefined; if (error.context instanceof Response) { status = error.context.status; try { code = ((await error.context.clone().json()) as { error?: { code?: string } }).error?.code ?? code } catch { /* use status fallback */ } } return { code, status } }
+async function errorDetails(error: { context?: unknown; code?: string }) { let code = error.code; let message: string | undefined; let status: number | undefined; if (error.context instanceof Response) { status = error.context.status; try { const body = (await error.context.clone().json()) as { error?: { code?: string; message?: string } }; code = body.error?.code ?? code; message = body.error?.message } catch { /* use status fallback */ } } return { code, message, status } }
+
+async function advisorError(error: { context?: unknown; code?: string }) {
+  const details = await errorDetails(error)
+  return new OpportunityDataError(opportunityErrorMessage(details.code, details.status), details.code, details.status)
+}
 
 export async function fetchOpportunitySnapshot(businessId: string) {
   if (!supabase) throw new OpportunityDataError("Business Opportunities are not configured.")
@@ -44,7 +49,23 @@ export async function fetchOpportunitySnapshot(businessId: string) {
 
 export async function getOpportunityAdvice(input: AdvisorRequest) {
   if (!supabase) throw new OpportunityDataError("AI guidance is not configured.", "INTERNAL_ERROR")
-  const { data, error } = await supabase.functions.invoke("opportunity-advisor", { body: input })
-  if (error) { const details = await errorDetails(error); throw new OpportunityDataError(opportunityErrorMessage(details.code, details.status), details.code, details.status) }
+  let { data, error } = await supabase.functions.invoke("opportunity-advisor", { body: input })
+  if (error && input.signalIds && input.signalIds.length > 0) {
+    const details = await errorDetails(error)
+    // Older deployed Edge Function versions reject the new signalIds field
+    // before authentication, quota reservation, or provider access.
+    if (details.status === 400 && details.code === "INVALID_REQUEST" && details.message === "Request body contains unsupported fields.") {
+      const legacyBody: AdvisorRequest = { businessId: input.businessId, ...(input.focus ? { focus: input.focus } : {}) }
+      const retry = await supabase.functions.invoke("opportunity-advisor", { body: legacyBody })
+      data = retry.data
+      error = retry.error
+      if (!error) {
+        const response = parseAdvisorResponse(data)
+        const requested = new Set(input.signalIds)
+        return { ...response, opportunities: response.opportunities.filter(({ signalId }) => requested.has(signalId)) }
+      }
+    }
+  }
+  if (error) throw await advisorError(error)
   return parseAdvisorResponse(data)
 }

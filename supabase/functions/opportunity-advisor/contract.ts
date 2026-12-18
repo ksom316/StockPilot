@@ -109,20 +109,24 @@ export function validateOpportunityContext(value: unknown): OpportunityContext {
 }
 
 export interface ProviderAdvisorResponse { summary: string; opportunities: AdvisorOpportunity[]; overallLimitations: string[] }
+function invalidProviderResponse() {
+  return new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an invalid response.", { failureStage: "advisor_schema_invalid" })
+}
+
 export function validateProviderResponse(value: unknown): ProviderAdvisorResponse {
   if (!record(value) || Object.keys(value).length !== 3 || Object.keys(value).some((key) => !["summary", "opportunities", "overallLimitations"].includes(key))) {
-    throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an invalid response.")
+    throw invalidProviderResponse()
   }
   const summary = safeText(value.summary, 1500)
   const overallLimitations = strings(value.overallLimitations, 5, 300)
   if (!summary || overallLimitations === null || !Array.isArray(value.opportunities) || value.opportunities.length > 10) {
-    throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an invalid response.")
+    throw invalidProviderResponse()
   }
   const opportunities: AdvisorOpportunity[] = []
   for (const item of value.opportunities) {
     if (!record(item) || typeof item.signalId !== "string" || !SIGNAL_ID.test(item.signalId) || safeText(item.explanation, 1200) === null ||
       strings(item.suggestedActions, 3, 300) === null || strings(item.evidenceRefs, 8, 120) === null || strings(item.limitations, 4, 300) === null) {
-      throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an invalid response.")
+      throw invalidProviderResponse()
     }
     opportunities.push({ signalId: item.signalId, explanation: item.explanation.trim(), suggestedActions: strings(item.suggestedActions, 3, 300) as string[],
       evidenceRefs: strings(item.evidenceRefs, 8, 120) as string[], limitations: strings(item.limitations, 4, 300) as string[] })

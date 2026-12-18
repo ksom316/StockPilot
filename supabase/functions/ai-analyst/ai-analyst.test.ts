@@ -352,7 +352,26 @@ describe("OpenRouter provider", () => {
     expect(result.usage).toEqual({ inputTokens: 7, outputTokens: 3 })
     const sent = JSON.parse(fetcher.mock.calls[0][1]?.body as string)
     expect(sent.model).toBe("configured/model")
+    expect(sent.response_format).toEqual({ type: "json_object" })
+    expect(sent.provider).toBeUndefined()
     expect(sent.messages[2]).toEqual({ role: "user", content: "question" })
+  })
+
+  it("sends a strict schema only through parameter-compatible provider endpoints", async () => {
+    const responseFormat = {
+      type: "json_schema" as const,
+      json_schema: { name: "test_response", strict: true as const, schema: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"], additionalProperties: false } },
+    }
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      model: "routed/model",
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ answer: "ok" }) } }],
+      usage: { prompt_tokens: 7, completion_tokens: 3 },
+    }), { status: 200 }))
+    const result = await new OpenRouterProvider({ apiKey: "server-secret", model: "openrouter/free" }, fetcher).analyze({ ...input, responseFormat })
+    const sent = JSON.parse(fetcher.mock.calls[0][1]?.body as string)
+    expect(sent.response_format).toEqual(responseFormat)
+    expect(sent.provider).toEqual({ require_parameters: true })
+    expect(result.diagnostics).toMatchObject({ returnedModel: "routed/model", finishReason: "stop" })
   })
 
   it("maps provider rate limits to unavailable without retry", async () => {
@@ -398,6 +417,15 @@ describe("OpenRouter provider", () => {
           contentLength: "private completion text".length,
         },
       })
+  })
+
+  it.each([["length", "output_truncated"], ["content_filter", "output_filtered"]] as const)("diagnoses finish_reason %s", async (finishReason, failureStage) => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      model: "routed/model",
+      choices: [{ finish_reason: finishReason, message: { content: JSON.stringify({ answer: "ok" }) } }],
+    }), { status: 200 }))
+    await expect(new OpenRouterProvider({ apiKey: "key", model: "openrouter/free" }, fetcher).analyze(input))
+      .rejects.toMatchObject({ code: "INVALID_PROVIDER_RESPONSE", diagnostics: { failureStage, returnedModel: "routed/model", finishReason } })
   })
 
   it("logs schema_invalid diagnostics without provider or request content", async () => {

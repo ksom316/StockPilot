@@ -13,6 +13,14 @@ export interface AnalystProviderInput {
   context: Record<string, unknown>
   question: string
   evidenceIds: string[]
+  responseFormat?: {
+    type: "json_schema"
+    json_schema: {
+      name: string
+      strict: true
+      schema: Record<string, unknown>
+    }
+  }
 }
 
 export function buildProviderInput(

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { AnalystError } from "../ai-analyst/errors.ts"
 import type { AiProvider, AnalystProviderInput, AnalystProviderResult } from "../ai-analyst/provider.ts"
 import { createOpportunityAdvisorHandler, type AdvisorDependencies } from "./handler.ts"
+import { opportunityResponseFormat } from "./grounding.ts"
 
 const BUSINESS_ID = "10000000-0000-4000-8000-000000000001"
 const SIGNAL_ID = "RESTOCK_DEMAND:20000000-0000-4000-8000-000000000001"
@@ -15,7 +16,7 @@ class FakeProvider implements AiProvider {
   response: unknown = { summary: "Review the recorded signal.", opportunities: [{ signalId: SIGNAL_ID, explanation: "The supplied signal shows recorded demand with stock attention.", suggestedActions: ["Consider reviewing replenishment timing."], evidenceRefs: [`${SIGNAL_ID}.evidence.recordedSalesQuantity`], limitations: ["This is not a forecast."] }], overallLimitations: ["Based on recorded StockPilot data."] }
   error: AnalystError | null = null
   assertConfigured() { if (!this.configured) throw new AnalystError(503, "AI_NOT_CONFIGURED", "AI Opportunity Advisor is not configured.") }
-  async analyze(input: AnalystProviderInput): Promise<AnalystProviderResult> { this.calls.push(input); if (this.error) throw this.error; return { response: this.response, provider: "fake", model: "fake", latencyMs: 1, usage: { inputTokens: 1, outputTokens: 1 } } }
+  async analyze(input: AnalystProviderInput): Promise<AnalystProviderResult> { this.calls.push(input); if (this.error) throw this.error; return { response: this.response, provider: "fake", model: "fake", latencyMs: 1, usage: { inputTokens: 1, outputTokens: 1 }, diagnostics: { configuredModel: "openrouter/free", returnedModel: "routed/test-model", finishReason: "stop", httpStatus: 200 } } }
 }
 function setup(options: { provider?: FakeProvider; context?: unknown; contextError?: AnalystError; reservation?: "RESERVED" | "USER_HOURLY_LIMIT" | "BUSINESS_DAILY_LIMIT" } = {}) {
   const provider = options.provider ?? new FakeProvider(); const completions: unknown[] = []; const logs = vi.fn()
@@ -28,6 +29,10 @@ describe("Business Opportunity Advisor", () => {
   it("uses deterministic signals and hydrates only trusted evidence", async () => {
     const env = setup(); const response = await env.handler(request({ businessId: BUSINESS_ID, focus: "Explain this" })); const body = await response.json()
     expect(response.status).toBe(200); expect(body.opportunities[0].signalId).toBe(SIGNAL_ID); expect(body.opportunities[0].evidence[0].value).toBe("6.000"); expect(env.provider.calls[0].context.signals).toHaveLength(1)
+    expect(env.provider.calls[0].responseFormat).toEqual(opportunityResponseFormat(context, [`${SIGNAL_ID}.summary`, `${SIGNAL_ID}.evidence.currentQuantity`, `${SIGNAL_ID}.evidence.recordedSalesQuantity`]))
+    expect(env.provider.calls[0].responseFormat?.json_schema.schema.properties.opportunities.items.properties.signalId.enum).toEqual([SIGNAL_ID])
+    expect(env.provider.calls[0].responseFormat?.json_schema.schema.properties.opportunities.items.properties.evidenceRefs.items.enum).toContain(`${SIGNAL_ID}.evidence.recordedSalesQuantity`)
+    expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ result: "succeeded", returnedModel: "routed/test-model", finishReason: "stop" }))
   })
   it("bounds Explain All context to only the requested eligible signals", async () => {
     const secondId = "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002"
@@ -38,11 +43,40 @@ describe("Business Opportunity Advisor", () => {
     expect(response.status).toBe(200)
     expect(env.provider.calls[0].context.signals.map((signal) => signal.signalId)).toEqual([secondId])
   })
-  it("rejects fabricated signals and evidence", async () => {
-    const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002", explanation: "x", suggestedActions: [], evidenceRefs: [], limitations: [] }] }
-    const env = setup({ provider }); expect((await env.handler(request({ businessId: BUSINESS_ID }))).status).toBe(502)
-    provider.response = { ...provider.response as object, opportunities: [{ signalId: SIGNAL_ID, explanation: "x", suggestedActions: [], evidenceRefs: ["other.secret"], limitations: [] }] }
-    expect((await env.handler(request({ businessId: BUSINESS_ID }))).status).toBe(502)
+  it("diagnoses malformed provider response structure without logging its content", async () => {
+    const provider = new FakeProvider(); provider.response = { summary: "private completion", opportunities: "malformed", overallLimitations: [], privateBusinessLabel: "private business" }
+    const env = setup({ provider }); const response = await env.handler(request({ businessId: BUSINESS_ID, focus: "private user question" }))
+    expect(response.status).toBe(502)
+    expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ errorCategory: "INVALID_PROVIDER_RESPONSE", failureStage: "advisor_schema_invalid", returnedModel: "routed/test-model", finishReason: "stop" }))
+    const logText = JSON.stringify(env.logs.mock.calls)
+    expect(logText).not.toContain("private completion")
+    expect(logText).not.toContain("private user question")
+    expect(logText).not.toContain("private business")
+    expect(logText).not.toContain(SIGNAL_ID)
+  })
+  it("diagnoses unknown signal IDs without logging returned IDs or provider content", async () => {
+    const unknownSignalId = "SALES_MOMENTUM:20000000-0000-4000-8000-000000000002"
+    const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: unknownSignalId, explanation: "private completion", suggestedActions: [], evidenceRefs: [], limitations: [] }] }
+    const env = setup({ provider }); const response = await env.handler(request({ businessId: BUSINESS_ID }))
+    expect(response.status).toBe(502)
+    expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ errorCategory: "INVALID_PROVIDER_RESPONSE", failureStage: "advisor_unknown_signal_id", returnedModel: "routed/test-model", finishReason: "stop" }))
+    const logText = JSON.stringify(env.logs.mock.calls)
+    expect(logText).not.toContain(unknownSignalId)
+    expect(logText).not.toContain("private completion")
+  })
+  it("diagnoses duplicate signal IDs", async () => {
+    const provider = new FakeProvider(); const opportunity = provider.response && (provider.response as { opportunities: unknown[] }).opportunities[0]
+    provider.response = { ...(provider.response as object), opportunities: [opportunity, opportunity] }
+    const env = setup({ provider }); const response = await env.handler(request({ businessId: BUSINESS_ID }))
+    expect(response.status).toBe(502)
+    expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ errorCategory: "INVALID_PROVIDER_RESPONSE", failureStage: "advisor_duplicate_signal_id" }))
+  })
+  it("diagnoses invalid evidence references without logging provider content", async () => {
+    const provider = new FakeProvider(); provider.response = { ...provider.response as object, opportunities: [{ signalId: SIGNAL_ID, explanation: "private completion", suggestedActions: [], evidenceRefs: ["other.secret"], limitations: [] }] }
+    const env = setup({ provider }); const response = await env.handler(request({ businessId: BUSINESS_ID }))
+    expect(response.status).toBe(502)
+    expect(env.logs).toHaveBeenCalledWith(expect.objectContaining({ errorCategory: "INVALID_PROVIDER_RESPONSE", failureStage: "advisor_invalid_evidence_reference", returnedModel: "routed/test-model", finishReason: "stop" }))
+    expect(JSON.stringify(env.logs.mock.calls)).not.toContain("private completion")
   })
   it("does not call the provider for access, module, quota, or configuration failures", async () => {
     const denied = setup({ contextError: new AnalystError(403, "ACCESS_DENIED", "denied") }); expect((await denied.handler(request({ businessId: BUSINESS_ID }))).status).toBe(403); expect(denied.provider.calls).toHaveLength(0)

@@ -15,6 +15,12 @@ export type ProviderFailureStage =
   | "missing_text_content"
   | "content_not_json"
   | "schema_invalid"
+  | "output_truncated"
+  | "output_filtered"
+  | "advisor_schema_invalid"
+  | "advisor_duplicate_signal_id"
+  | "advisor_unknown_signal_id"
+  | "advisor_invalid_evidence_reference"
 
 export interface ProviderDiagnostics {
   failureStage?: ProviderFailureStage

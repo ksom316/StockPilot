@@ -1,4 +1,4 @@
-import { AnalystError, asAnalystError, type ErrorCode } from "../ai-analyst/errors.ts"
+import { AnalystError, asAnalystError, type ErrorCode, type ProviderDiagnostics } from "../ai-analyst/errors.ts"
 import { buildOpportunityEvidence, boundedAdvisorContext, hydrateOpportunityEvidence, signalById } from "./evidence.ts"
 import { buildOpportunityProviderInput } from "./grounding.ts"
 import { parseAdvisorRequest, validateOpportunityContext, validateProviderResponse, type AdvisorResponse } from "./contract.ts"
@@ -11,6 +11,20 @@ function cors(origin: string | null, allowed: Set<string>): Record<string, strin
 function json(status: number, body: unknown, extra: Record<string, string>) { return new Response(JSON.stringify(body), { status, headers: { ...headers, ...extra } }) }
 function token(request: Request): string { const match = request.headers.get("Authorization")?.match(/^Bearer\s+([^\s]+)$/i); if (!match) throw new AnalystError(401, "UNAUTHENTICATED", "Authentication is required."); return match[1] }
 function failure(error: AnalystError, result?: AnalystProviderResult): AdvisorCompletionMetadata { const categories: ErrorCode[] = ["INVALID_PROVIDER_RESPONSE", "PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT", "INTERNAL_ERROR"]; return { status: "failed", errorCategory: categories.includes(error.code) ? error.code : "INTERNAL_ERROR", provider: result?.provider ?? "openrouter", model: result?.model ?? null, inputTokens: result?.usage.inputTokens ?? null, outputTokens: result?.usage.outputTokens ?? null, latencyMs: result?.latencyMs ?? null } }
+function diagnosticFields(diagnostics?: ProviderDiagnostics) {
+  if (!diagnostics) return {}
+  return {
+    ...(diagnostics.failureStage ? { failureStage: diagnostics.failureStage } : {}),
+    ...(diagnostics.configuredModel ? { configuredModel: diagnostics.configuredModel } : {}),
+    ...(diagnostics.returnedModel ? { returnedModel: diagnostics.returnedModel } : {}),
+    ...(diagnostics.finishReason ? { finishReason: diagnostics.finishReason } : {}),
+    ...(diagnostics.httpStatus !== undefined ? { httpStatus: diagnostics.httpStatus } : {}),
+  }
+}
+function failureDiagnostics(error: AnalystError, result?: AnalystProviderResult): ProviderDiagnostics | undefined {
+  if (error.code !== "INVALID_PROVIDER_RESPONSE") return undefined
+  return { ...(result?.diagnostics ?? {}), ...(error.diagnostics ?? {}) }
+}
 
 export function createOpportunityAdvisorHandler(dependencies: AdvisorDependencies, allowedOrigins: Set<string>) {
   return async (request: Request): Promise<Response> => {
@@ -31,23 +45,36 @@ export function createOpportunityAdvisorHandler(dependencies: AdvisorDependencie
       if (reservation !== "RESERVED") throw new AnalystError(429, "RATE_LIMITED", "AI Opportunity Advisor request limit reached. Try again later.")
       reserved = true
       providerResult = await dependencies.provider.analyze(buildOpportunityProviderInput(bounded, input.focus, [...registry.keys()]))
-      const providerResponse = validateProviderResponse(providerResult.response)
+      let providerResponse
+      try {
+        providerResponse = validateProviderResponse(providerResult.response)
+      } catch (caught) {
+        const error = asAnalystError(caught)
+        if (error.code === "INVALID_PROVIDER_RESPONSE") {
+          throw new AnalystError(error.status, error.code, error.message, {
+            ...(providerResult.diagnostics ?? {}),
+            ...(error.diagnostics ?? {}),
+            failureStage: "advisor_schema_invalid",
+          })
+        }
+        throw caught
+      }
       const returned = new Set<string>()
       const opportunities = providerResponse.opportunities.map((opportunity) => {
-        if (returned.has(opportunity.signalId)) throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned a duplicate opportunity signal.")
+        if (returned.has(opportunity.signalId)) throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned a duplicate opportunity signal.", { ...(providerResult?.diagnostics ?? {}), failureStage: "advisor_duplicate_signal_id" })
         returned.add(opportunity.signalId)
-        if (!signalById(bounded, opportunity.signalId)) throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an unknown opportunity signal.")
+        if (!signalById(bounded, opportunity.signalId)) throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an unknown opportunity signal.", { ...(providerResult?.diagnostics ?? {}), failureStage: "advisor_unknown_signal_id" })
         try { return { ...opportunity, evidence: hydrateOpportunityEvidence(opportunity.evidenceRefs, opportunity.signalId, registry) } }
-        catch { throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an unsupported evidence reference.") }
+        catch { throw new AnalystError(502, "INVALID_PROVIDER_RESPONSE", "The AI provider returned an unsupported evidence reference.", { ...(providerResult?.diagnostics ?? {}), failureStage: "advisor_invalid_evidence_reference" }) }
       }).sort((left, right) => bounded.signals.findIndex((signal) => signal.signalId === left.signalId) - bounded.signals.findIndex((signal) => signal.signalId === right.signalId))
       await dependencies.completeUsage(userId, requestId, { status: "succeeded", errorCategory: null, provider: providerResult.provider, model: providerResult.model, inputTokens: providerResult.usage.inputTokens, outputTokens: providerResult.usage.outputTokens, latencyMs: providerResult.latencyMs })
       const response: AdvisorResponse = { requestId, summary: providerResponse.summary, opportunities, overallLimitations: providerResponse.overallLimitations }
-      dependencies.log({ requestId, result: "succeeded", provider: providerResult.provider, model: providerResult.model, latencyMs: providerResult.latencyMs, inputTokens: providerResult.usage.inputTokens, outputTokens: providerResult.usage.outputTokens })
+      dependencies.log({ requestId, result: "succeeded", provider: providerResult.provider, model: providerResult.model, latencyMs: providerResult.latencyMs, inputTokens: providerResult.usage.inputTokens, outputTokens: providerResult.usage.outputTokens, ...diagnosticFields(providerResult.diagnostics) })
       return json(200, response, allowedCors)
     } catch (caught) {
       const error = asAnalystError(caught)
       if (reserved && userId) { try { await dependencies.completeUsage(userId, requestId, failure(error, providerResult)) } catch { dependencies.log({ requestId, result: "usage_completion_failed" }) } }
-      dependencies.log({ requestId, result: "failed", errorCategory: error.code })
+      dependencies.log({ requestId, result: "failed", errorCategory: error.code, ...diagnosticFields(failureDiagnostics(error, providerResult)) })
       return json(error.status, { requestId, error: { code: error.code, message: error.message } }, allowedCors)
     }
   }
