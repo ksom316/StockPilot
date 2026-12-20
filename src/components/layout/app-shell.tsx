@@ -13,6 +13,7 @@ import { useBusiness } from "@/features/business/business-context"
 import { useNotificationSummary } from "@/features/notifications/notification-queries"
 import { BusinessLogo } from "@/components/branding/business-logo"
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { useProfileIdentity } from "@/features/profile/profile-identity"
 
 export function AppShell() {
@@ -65,6 +66,7 @@ export function AppShell() {
               <span className="hidden sm:inline">StockPilot</span>
             </Link>
             <nav aria-label="Account navigation" className="flex items-center gap-3 text-sm">
+              <ThemeToggle />
               {!session && (
                 <NavLink
                   className={({ isActive }) => isActive ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}
@@ -145,6 +147,7 @@ export function AppShell() {
             <span className="hidden min-w-0 items-center gap-1.5 text-sm text-muted-foreground lg:flex"><BusinessLogo className="size-6" iconId={business.iconId} name={business.name} path={business.logoPath} />Workspace: <span className="font-medium text-foreground">{business.name}</span></span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <ThemeToggle />
             <Button aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`} asChild className="relative" size="icon" variant="ghost">
               <Link to="/notifications">
                 <Bell aria-hidden="true" className="size-4" />

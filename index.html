@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("stockpilot-theme")
+        if (savedTheme === "dark") {
+          document.documentElement.classList.add("dark")
+          document.documentElement.style.colorScheme = "dark"
+        }
+      } catch {}
+    </script>
     <meta name="description" content="StockPilot inventory and business intelligence platform" />
     <link rel="icon" type="image/png" href="/stockpilot-icon.png" />
     <title>StockPilot</title>
