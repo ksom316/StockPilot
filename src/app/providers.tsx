@@ -3,6 +3,7 @@ import { useState, type PropsWithChildren } from "react"
 
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { BusinessProvider } from "@/features/business/business-provider"
+import { ThemeProvider } from "@/app/theme-provider"
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [queryClient] = useState(
@@ -19,10 +20,12 @@ export function AppProviders({ children }: PropsWithChildren) {
   )
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BusinessProvider>{children}</BusinessProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BusinessProvider>{children}</BusinessProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   )
 }
