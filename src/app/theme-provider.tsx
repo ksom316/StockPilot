@@ -8,7 +8,7 @@ interface ThemeContextValue {
   toggleTheme: () => void
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null)
+const ThemeContext = createContext<ThemeContextValue>({ theme: "light", setTheme: () => undefined, toggleTheme: () => undefined })
 const STORAGE_KEY = "stockpilot-theme"
 
 function readStoredTheme(): Theme {
@@ -41,7 +41,5 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 }
 
 export function useTheme() {
-  const value = useContext(ThemeContext)
-  if (!value) throw new Error("useTheme must be used within ThemeProvider")
-  return value
+  return useContext(ThemeContext)
 }
