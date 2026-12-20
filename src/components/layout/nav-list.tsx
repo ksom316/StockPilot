@@ -12,7 +12,7 @@ interface NavListProps {
 /** Grouped navigation list shared by the desktop sidebar and the mobile navigation drawer. */
 export function NavList({ groups, collapsed = false, onNavigate }: NavListProps) {
   return (
-    <nav aria-label="Workspace navigation" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
+    <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain bg-sidebar px-3 py-5">
       {groups.map((group) => (
         <div key={group.label}>
           {!collapsed && (
