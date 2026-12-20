@@ -55,6 +55,40 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [open, onClose])
 
+  // Freeze the document while the modal drawer is open. Fixed positioning (rather
+  // than overflow:hidden alone) also prevents background touch scrolling on iOS.
+  useLayoutEffect(() => {
+    if (!open) return
+
+    const scrollY = window.scrollY
+    const body = document.body
+    const previousStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    }
+
+    body.style.position = "fixed"
+    body.style.top = `-${scrollY}px`
+    body.style.left = "0"
+    body.style.right = "0"
+    body.style.width = "100%"
+    body.style.overflow = "hidden"
+
+    return () => {
+      body.style.position = previousStyles.position
+      body.style.top = previousStyles.top
+      body.style.left = previousStyles.left
+      body.style.right = previousStyles.right
+      body.style.width = previousStyles.width
+      body.style.overflow = previousStyles.overflow
+      window.scrollTo(0, scrollY)
+    }
+  }, [open])
+
   useLayoutEffect(() => {
     if (!open) return
     const panel = panelRef.current
@@ -94,7 +128,7 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
   if (!mounted) return null
 
   return (
-    <div className={cn("fixed inset-0 z-50 flex lg:hidden", !open && "pointer-events-none")} role="presentation">
+    <div className={cn("fixed inset-0 z-50 flex overflow-hidden overscroll-none lg:hidden", !open && "pointer-events-none")} role="presentation">
       <button
         aria-hidden="true"
         className={cn("absolute inset-0 bg-foreground/40 transition-opacity duration-200 ease-out", entered ? "opacity-100" : "opacity-0")}
@@ -106,7 +140,7 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
         aria-label="Mobile navigation"
         aria-modal="true"
         className={cn(
-          "relative flex h-full w-72 max-w-[85vw] flex-col bg-sidebar text-sidebar-foreground shadow-xl outline-none transition-transform duration-200 ease-out",
+          "relative flex h-dvh max-h-dvh min-h-0 w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground shadow-xl outline-none transition-transform duration-200 ease-out",
           entered ? "translate-x-0" : "-translate-x-full",
         )}
         onTransitionEnd={handlePanelTransitionEnd}
@@ -114,7 +148,7 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
         role="dialog"
         tabIndex={-1}
       >
-        <div className="flex items-center justify-between border-b border-sidebar-border px-4 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 py-4">
           <div className="flex min-w-0 items-center gap-2">
             <BrandMark className="size-8 shrink-0 rounded-md" decorative />
             <div className="min-w-0">
