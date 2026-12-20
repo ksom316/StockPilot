@@ -34,6 +34,7 @@ export class OpportunityDataError extends Error {
 }
 
 export function opportunityErrorMessage(code?: string, status?: number) {
+  if (code === "FEATURE_DISABLED") return "AI explanations are temporarily unavailable."
   if (status === 401 || code === "UNAUTHENTICATED") return "Your session is unavailable. Sign in again and retry."
   if (status === 403 || code === "ACCESS_DENIED" || code === "MODULE_DISABLED") return "Business Opportunities are unavailable for this workspace or your role."
   if (status === 429 || code === "RATE_LIMITED") return "AI guidance request limits have been reached. Please try again later."

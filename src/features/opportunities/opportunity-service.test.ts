@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }))
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: mocks.rpc, functions: { invoke: mocks.invoke } } }))
 
 import { fetchOpportunitySnapshot, getOpportunityAdvice, parseOpportunitySnapshot } from "./opportunity-service"
+import { opportunityErrorMessage } from "./opportunity-types"
 
 const signal = { signalId: "RESTOCK_DEMAND:20000000-0000-4000-8000-000000000001", type: "RESTOCK_DEMAND", priority: "HIGH", title: "Review replenishment", summary: "Recorded demand is present.", product: { id: "20000000-0000-4000-8000-000000000001", name: "Item", sku: "SKU-1" }, observationPeriod: { startDate: "2026-08-01", endDate: "2026-08-30", completedBusinessDates: 30 }, comparisonPeriod: null, evidence: { recordedSalesQuantity: "6.000" }, limitations: ["Not a prediction."] }
 const snapshot = { schemaVersion: 1, module: "smart_insights", disclaimer: "Recorded data only.", periods: { observation: { startDate: "2026-08-01", endDate: "2026-08-30", completedBusinessDates: 30 }, comparison: { startDate: "2026-07-02", endDate: "2026-07-31", completedBusinessDates: 30 } }, modules: { sales: "AVAILABLE" }, selection: { totalSignals: 1, returnedSignals: 1, truncated: false }, signals: [signal] }
@@ -23,13 +24,12 @@ describe("opportunity service", () => {
     mocks.invoke.mockResolvedValue({ data: response, error: null })
     await expect(getOpportunityAdvice({ businessId: "business-1", signalId: signal.signalId })).resolves.toMatchObject({ opportunities: [{ signalId: signal.signalId, evidence: [{ value: "6.000" }] }] })
   })
-  it("retries Explain All with the legacy request shape only when the Edge Function rejects signalIds as unsupported", async () => {
-    const legacyResponse = { requestId: "r2", summary: "Grounded", opportunities: [{ signalId: signal.signalId, explanation: "Recorded demand needs review.", suggestedActions: [], evidenceRefs: [], limitations: [], evidence: [] }], overallLimitations: [] }
-    mocks.invoke.mockResolvedValueOnce({ data: null, error: { context: new Response(JSON.stringify({ error: { code: "INVALID_REQUEST", message: "Request body contains unsupported fields." } }), { status: 400 }) } })
-    mocks.invoke.mockResolvedValueOnce({ data: legacyResponse, error: null })
-    await expect(getOpportunityAdvice({ businessId: "business-1", signalIds: [signal.signalId] })).resolves.toMatchObject({ opportunities: [{ signalId: signal.signalId }] })
-    expect(mocks.invoke).toHaveBeenNthCalledWith(1, "opportunity-advisor", { body: { businessId: "business-1", signalIds: [signal.signalId] }, timeout: 60_000 })
-    expect(mocks.invoke).toHaveBeenNthCalledWith(2, "opportunity-advisor", { body: { businessId: "business-1" }, timeout: 60_000 })
+  it("sends Explain All signalIds once and preserves unsupported-field errors", async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: { code: "INVALID_REQUEST", message: "Request body contains unsupported fields." } }), { status: 400 }) } })
+    await expect(getOpportunityAdvice({ businessId: "business-1", signalIds: [signal.signalId] })).rejects.toMatchObject({ code: "INVALID_REQUEST", status: 400 })
+    expect(mocks.invoke).toHaveBeenCalledTimes(1)
+    expect(mocks.invoke).toHaveBeenCalledWith("opportunity-advisor", { body: { businessId: "business-1", signalIds: [signal.signalId] }, timeout: 60_000 })
   })
+  it("maps FEATURE_DISABLED to the clear unavailable message", () => { expect(opportunityErrorMessage("FEATURE_DISABLED", 503)).toBe("AI explanations are temporarily unavailable.") })
   it("normalizes representative quota errors", async () => { mocks.invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), { status: 429 }) } }); await expect(getOpportunityAdvice({ businessId: "business-1" })).rejects.toMatchObject({ code: "RATE_LIMITED", status: 429, message: expect.stringContaining("limits") }) })
 })
