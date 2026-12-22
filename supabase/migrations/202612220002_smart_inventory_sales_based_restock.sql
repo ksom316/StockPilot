@@ -4,7 +4,7 @@
 -- This remains operational inventory intelligence; it contains no Finance,
 -- prediction, recommendation, or AI semantics.
 
-create function public.get_smart_inventory_snapshot(
+create or replace function public.get_smart_inventory_snapshot(
   p_business_id uuid,
   p_page integer default 1,
   p_page_size integer default 50
