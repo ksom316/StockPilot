@@ -54,7 +54,9 @@ function movementExplanation(product: SmartInventoryProduct) {
 }
 
 function ProductInsight({ product, windowLabel, restockWarningDays }: { product: SmartInventoryProduct; windowLabel: string; restockWarningDays: number }) {
-  const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"\n    ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within your ${restockWarningDays}-day restock warning window.`\n    : product.stock.state === "OUT_OF_STOCK"
+  const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"
+    ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within your ${restockWarningDays}-day restock warning window.`
+    : product.stock.state === "OUT_OF_STOCK"
     ? "Current stock is zero."
     : product.stock.state === "LOW_STOCK"
       ? `Current stock is ${formatSmartQuantity(product.stock.currentQuantity)} units, at or below the stock threshold of ${formatSmartQuantity(product.stock.lowStockThreshold)}.`
