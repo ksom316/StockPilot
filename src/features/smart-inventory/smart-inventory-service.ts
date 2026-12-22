@@ -72,9 +72,9 @@ function parseProduct(value: unknown): SmartInventoryProduct {
     productName: requireString(record, "product_name"),
     productSku: requireString(record, "product_sku"),
     stock: { currentQuantity: requireString(stock, "current_quantity"), lowStockThreshold: requireString(stock, "low_stock_threshold"), state: state as SmartInventoryStockState, reorderAttention: requireBoolean(stock, "reorder_attention") },
-    salesObservation: { enabled: requireBoolean(sales, "enabled"), eligibleDays: requireInteger(sales, "eligible_days"), completeWindow: requireBoolean(sales, "complete_window"), contextCode: salesContext as SmartInventorySalesContext, recordedSalesQuantity: nullableString(sales, "recorded_sales_quantity"), distinctSaleDates: nullableInteger(sales, "distinct_sale_dates"), averageRecordedQuantityPerDay: nullableString(sales, "average_recorded_quantity_per_day") },
+    salesObservation: { enabled: requireBoolean(sales, "enabled"), eligibleMonths: requireInteger(sales, "eligible_months"), completeWindow: requireBoolean(sales, "complete_window"), contextCode: salesContext as SmartInventorySalesContext, recordedSalesQuantity: nullableString(sales, "recorded_sales_quantity"), distinctSaleDates: nullableInteger(sales, "distinct_sale_dates"), averageRecordedQuantityPerDay: nullableString(sales, "average_recorded_quantity_per_day") },
     daysOfStock: { status: daysStatus as SmartInventoryProduct["daysOfStock"]["status"], unavailableReason: daysReason as SmartInventoryDaysUnavailableReason | null, estimatedDays: nullableString(days, "estimated_days") },
-    inventoryMovementObservation: { eligibleDays: requireInteger(movements, "eligible_days"), completeWindow: requireBoolean(movements, "complete_window"), contextCode: movementContext as SmartInventoryMovementContext, movementCount: requireInteger(movements, "movement_count"), netMovementQuantity: requireString(movements, "net_movement_quantity") },
+    inventoryMovementObservation: { eligibleMonths: requireInteger(movements, "eligible_months"), completeWindow: requireBoolean(movements, "complete_window"), contextCode: movementContext as SmartInventoryMovementContext, movementCount: requireInteger(movements, "movement_count"), netMovementQuantity: requireString(movements, "net_movement_quantity") },
   }
 }
 
@@ -85,12 +85,12 @@ function parseSnapshot(value: unknown): SmartInventorySnapshot {
   const pagination = requireRecord(record.pagination, "pagination")
   if (!Array.isArray(record.products)) throw new SmartInventoryDataError("Smart Inventory returned an invalid product list.")
   const restockWarningDays = requireInteger(record, "restock_warning_days")
-  const salesWindowDays = requireInteger(record, "sales_window_days")
+  const salesWindowMonths = requireInteger(record, "sales_window_months")
   if (salesWindowDays !== 30 && salesWindowDays !== 60 && salesWindowDays !== 90) throw new SmartInventoryDataError("Smart Inventory returned an invalid sales history period.")
   if (restockWarningDays < 1 || restockWarningDays > 365) throw new SmartInventoryDataError("Smart Inventory returned an invalid restock warning.")
   return {
     businessId: requireString(record, "business_id"), timezone: requireString(record, "timezone"), asOfDate: requireString(record, "as_of_date"), restockWarningDays, salesWindowDays: salesWindowDays as 30 | 60 | 90,
-    window: { startDate: requireString(window, "start_date"), endDateExclusive: requireString(window, "end_date_exclusive"), completedBusinessDates: requireInteger(window, "completed_business_dates") },
+    window: { startDate: requireString(window, "start_date"), endDateExclusive: requireString(window, "end_date_exclusive"), completedBusinessMonths: requireInteger(window, "completed_business_months") },
     modules: { smartInsightsEnabled: requireBoolean(modules, "smart_insights_enabled"), salesEnabled: requireBoolean(modules, "sales_enabled") },
     pagination: { page: requireInteger(pagination, "page"), pageSize: requireInteger(pagination, "page_size"), totalItems: requireInteger(pagination, "total_items"), totalPages: requireInteger(pagination, "total_pages") },
     products: record.products.map(parseProduct),
@@ -112,10 +112,10 @@ export async function updateSmartInventoryRestockDays(businessId: string, days: 
   return data
 }
 
-export async function updateSmartInventorySalesWindow(businessId: string, days: 30 | 60 | 90): Promise<number> {
+export async function updateSmartInventorySalesWindow(businessId: string, months: number): Promise<number> {
   if (!supabase) throw new SmartInventoryDataError("Smart Inventory is not configured.")
-  const { data, error } = await supabase.rpc("set_smart_inventory_sales_window", { p_business_id: businessId, p_sales_window_days: days })
+  const { data, error } = await supabase.rpc("set_smart_inventory_sales_window", { p_business_id: businessId, p_sales_window_months: months })
   if (error) throw new SmartInventoryDataError("We couldn't save the sales history period. Please try again.", error.code)
-  if (data !== 30 && data !== 60 && data !== 90) throw new SmartInventoryDataError("Basis returned an invalid sales history period.")
+  if (typeof data !== "number" || !Number.isInteger(data) || data < 1 || data > 12) throw new SmartInventoryDataError("Basis returned an invalid sales history period.")
   return data
 }
