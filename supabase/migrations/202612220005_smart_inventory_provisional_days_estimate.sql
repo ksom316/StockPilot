@@ -191,9 +191,12 @@ begin
           and sale.sold_at >= product.sales_observable_start::timestamp at time zone v_timezone
       )::integer as distinct_sale_dates
     from eligible_starts as product
+    -- Include the entire configured window here. Recorded totals and estimate
+    -- eligibility have different lower bounds and are filtered independently
+    -- below; restricting this join to inventory_observable_start would hide
+    -- legitimate sales from a product's first partial calendar month.
     join selected_sales as sale
-      on sale.sold_at >= product.inventory_observable_start::timestamp at time zone v_timezone
-     and sale.sold_at < v_window_end
+      on sale.sold_at < v_window_end
     join public.sale_items as item
       on item.business_id = p_business_id
      and item.sale_id = sale.id
