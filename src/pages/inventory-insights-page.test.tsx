@@ -103,6 +103,18 @@ describe("Smart Inventory experience", () => {
     expect(screen.getByText(/Movement history covers 2 of 6 months; this does not prevent a sales-based estimate/i)).toBeInTheDocument()
   })
 
+  it("does not claim there were no sales when recorded sales fall outside estimate history", () => {
+    const outsideEligibleHistory = product({
+      stock: { currentQuantity: "10.000", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false },
+      salesObservation: { enabled: true, eligibleMonths: 1, completeWindow: true, contextCode: "NO_ELIGIBLE_SALES", recordedSalesQuantity: "2.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+      daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "ZERO_RECORDED_SALES", estimatedDays: null },
+    })
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot([outsideEligibleHistory]), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText(/2 units were recorded, but none fall within the eligible estimate history/i)).toBeInTheDocument()
+    expect(screen.queryByText(/No sales were recorded in the last 1 completed months/i)).not.toBeInTheDocument()
+  })
+
   it("explains exactly how many additional sales days are needed for a stock-days estimate", () => {
     const fewerDays = product({
       salesObservation: { enabled: true, eligibleMonths: 1, completeWindow: true, contextCode: "RECORDED_SALES_OBSERVED", recordedSalesQuantity: "2.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: null },
