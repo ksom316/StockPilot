@@ -87,7 +87,7 @@ function setup(options: {
     completions,
     captured,
     logs,
-    handler: createAnalystHandler(dependencies, new Set(["http://localhost:5173"])),
+    handler: createAnalystHandler(dependencies, new Set(["http://localhost:5173"]), { enabled: true }),
   }
 }
 
@@ -116,6 +116,24 @@ describe("AI Analyst handler", () => {
       p_start_date: "2026-09-01",
       p_end_date: "2026-09-15",
     })
+  })
+
+  it("fails closed when the global AI Analyst kill switch is disabled", async () => {
+    const provider = new FakeProvider()
+    const environment = setup({ provider })
+    const handler = createAnalystHandler({
+      provider,
+      authenticate: async () => "user-id",
+      getContext: async () => context(),
+      reserveQuota: async () => "RESERVED",
+      completeUsage: async () => undefined,
+      log: environment.logs,
+    }, new Set(["http://localhost:5173"]), { enabled: false })
+    const response = await handler(request(validBody))
+    expect(response.status).toBe(503)
+    expect((await response.json()).error.code).toBe("AI_ANALYST_DISABLED")
+    expect(provider.calls).toHaveLength(0)
+    expect(environment.completions).toHaveLength(0)
   })
 
   it("allows a valid TODAY request to proceed beyond context retrieval", async () => {

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest"
 import { analystErrorMessage } from "@/features/analyst/analyst-types"
 
 describe("AI Analyst error messages", () => {
+  it("explains a platform-wide pause in plain language", () => {
+    expect(analystErrorMessage("AI_ANALYST_DISABLED", 503)).toMatch(/temporarily turned off by the Basis team/i)
+    expect(analystErrorMessage("AI_ANALYST_DISABLED", 503)).toMatch(/business data is safe/i)
+  })
+
   it.each([
     ["ACCESS_DENIED", 403, /unavailable for this workspace or your role/i],
     ["RATE_LIMITED", 429, /request limits have been reached/i],

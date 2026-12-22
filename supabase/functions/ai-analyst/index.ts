@@ -26,7 +26,7 @@ function usageClient() {
 
 const provider = new OpenRouterProvider({
   apiKey: Deno.env.get("OPENROUTER_API_KEY"),
-  model: Deno.env.get("OPENROUTER_MODEL"),
+  model: Deno.env.get("AI_ANALYST_MODEL") ?? "google/gemini-3.1-flash-lite",
   baseUrl: Deno.env.get("OPENROUTER_BASE_URL"),
   timeoutMs: Number(Deno.env.get("AI_PROVIDER_TIMEOUT_MS") ?? "18000"),
 })
@@ -86,4 +86,6 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 )
 
-Deno.serve(createAnalystHandler(dependencies, allowedOrigins))
+const analystEnabled = Deno.env.get("AI_ANALYST_ENABLED") === "true"
+
+Deno.serve(createAnalystHandler(dependencies, allowedOrigins, { enabled: analystEnabled }))

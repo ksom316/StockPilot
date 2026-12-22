@@ -77,6 +77,7 @@ function failureDiagnostics(error: AnalystError, result?: AnalystProviderResult)
 export function createAnalystHandler(
   dependencies: AnalystDependencies,
   allowedOrigins: Set<string>,
+  options: { enabled?: boolean } = {},
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
     const requestId = crypto.randomUUID()
@@ -106,6 +107,9 @@ export function createAnalystHandler(
       const input = parseAnalystRequest(body)
       const token = bearerToken(request)
       userId = await dependencies.authenticate(token)
+      if (options.enabled !== true) {
+        throw new AnalystError(503, "AI_ANALYST_DISABLED", "AI Analyst is temporarily disabled by the Basis platform administrator.")
+      }
       const context = validateContext(
         await dependencies.getContext(token, input.businessId, input.period, input.startDate, input.endDate),
         input.period,

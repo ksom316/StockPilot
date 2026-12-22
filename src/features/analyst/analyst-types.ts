@@ -34,6 +34,7 @@ export class AnalystDataError extends Error {
 export function analystErrorMessage(code?: string, status?: number) {
   if (status === 400 || code === "INVALID_REQUEST") return "Check the question and selected period, then try again."
   if (status === 401 || code === "UNAUTHENTICATED") return "Your session is unavailable. Sign in again and retry."
+  if (code === "AI_ANALYST_DISABLED") return "AI Analyst is temporarily turned off by the Basis team. Your business data is safe. Please try again later."
   if (status === 403 || code === "ACCESS_DENIED" || code === "MODULE_DISABLED") return "AI Analyst is unavailable for this workspace or your role."
   if (status === 429 || code === "RATE_LIMITED") return "AI Analyst request limits have been reached. Please try again later."
   if (status === 502 || code === "INVALID_PROVIDER_RESPONSE") return "The AI Analyst response was unavailable. Please try again."
