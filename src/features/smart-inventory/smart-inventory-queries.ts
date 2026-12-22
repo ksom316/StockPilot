@@ -48,9 +48,9 @@ export function useUpdateSmartInventorySalesWindow() {
   const queryClient = useQueryClient()
   const businessId = business?.id ?? ""
   return useMutation({
-    mutationFn: (days: 30 | 60 | 90) => {
+    mutationFn: (months: number) => {
       if (!businessId || (role !== "owner" && role !== "manager")) throw new Error("Only owners and managers can change this setting.")
-      return updateSmartInventorySalesWindow(businessId, days)
+      return updateSmartInventorySalesWindow(businessId, months)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
   })
