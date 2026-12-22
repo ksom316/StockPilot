@@ -22,8 +22,6 @@ declare
   v_window_end timestamptz;
   v_smart_insights_enabled boolean;
   v_sales_enabled boolean;
-  v_sales_observable_from timestamptz;
-  v_sales_observation_start date;
   v_restock_warning_days integer := 7;
   v_sales_window_months integer := 1;
   v_total_items bigint;
@@ -58,9 +56,8 @@ begin
 
   select
     coalesce(bool_or(module.enabled) filter (where module.module = 'smart_insights'), false),
-    coalesce(bool_or(module.enabled) filter (where module.module = 'sales'), false),
-    max(module.updated_at) filter (where module.module = 'sales')
-  into v_smart_insights_enabled, v_sales_enabled, v_sales_observable_from
+    coalesce(bool_or(module.enabled) filter (where module.module = 'sales'), false)
+  into v_smart_insights_enabled, v_sales_enabled
   from public.business_modules as module
   where module.business_id = p_business_id;
 
@@ -84,17 +81,6 @@ begin
   v_window_start_date := (v_as_of_date - make_interval(months => v_sales_window_months))::date;
   v_window_start := v_window_start_date::timestamp at time zone v_timezone;
   v_window_end := v_as_of_date::timestamp at time zone v_timezone;
-  v_sales_observation_start := case
-    when v_sales_observable_from is null then v_window_start_date
-    when (v_sales_observable_from at time zone v_timezone) =
-      date_trunc('month', v_sales_observable_from at time zone v_timezone)
-    then greatest(v_window_start_date, (v_sales_observable_from at time zone v_timezone)::date)
-    else greatest(
-      v_window_start_date,
-      (date_trunc('month', v_sales_observable_from at time zone v_timezone) + interval '1 month')::date
-    )
-  end;
-
   select count(*)::bigint
   into v_total_items
   from public.products as product
@@ -121,7 +107,7 @@ begin
     from public.sales as sale
     where v_sales_enabled
       and sale.business_id = p_business_id
-      and sale.sold_at >= v_sales_observation_start::timestamp at time zone v_timezone
+      and sale.sold_at >= v_window_start
       and sale.sold_at < v_window_end
   ),
   movements_by_product as (
@@ -153,42 +139,18 @@ begin
       end as product_observable_start
     from product_dates
   ),
-  sales_eligibility as (
-    select product_eligibility.*,
-      case
-        when v_sales_observable_from is null then null
-        when (v_sales_observable_from at time zone v_timezone) =
-          date_trunc(
-            'month',
-            v_sales_observable_from at time zone v_timezone
-          )
-        then (v_sales_observable_from at time zone v_timezone)::date
-        else (
-          date_trunc(
-            'month',
-            v_sales_observable_from at time zone v_timezone
-          ) + interval '1 month'
-        )::date
-      end as sales_module_observable_start
-    from product_eligibility
-  ),
   eligible_starts as (
-    select sales_eligibility.*,
+    select product_eligibility.*,
       greatest(
         v_window_start_date,
         product_observable_start
       ) as inventory_observable_start,
       case
         when v_sales_enabled
-          and sales_module_observable_start is not null
-        then greatest(
-          v_window_start_date,
-          product_observable_start,
-          sales_module_observable_start
-        )
+        then greatest(v_window_start_date, product_observable_start)
         else null
       end as sales_observable_start
-    from sales_eligibility
+    from product_eligibility
   ),
   sales_by_product as (
     select item.product_id,
