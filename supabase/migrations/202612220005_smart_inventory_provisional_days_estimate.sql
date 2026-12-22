@@ -154,13 +154,23 @@ begin
   ),
   sales_by_product as (
     select item.product_id,
-      sum(item.inventory_quantity)::numeric as recorded_sales_quantity,
-      sum(item.inventory_quantity)::numeric as estimate_sales_quantity,
-      count(distinct (sale.sold_at at time zone v_timezone)::date)::integer as distinct_sale_dates
+      -- Keep the displayed recorded-sales total independent of the Sales
+      -- module's current observation boundary. Existing transactions remain
+      -- visible, but only eligible transactions feed the provisional estimate.
+      sum(item.inventory_quantity) filter (
+        where sale.sold_at >= product.inventory_observable_start::timestamp at time zone v_timezone
+      )::numeric as recorded_sales_quantity,
+      sum(item.inventory_quantity) filter (
+        where product.sales_observable_start is not null
+          and sale.sold_at >= product.sales_observable_start::timestamp at time zone v_timezone
+      )::numeric as estimate_sales_quantity,
+      count(distinct (sale.sold_at at time zone v_timezone)::date) filter (
+        where product.sales_observable_start is not null
+          and sale.sold_at >= product.sales_observable_start::timestamp at time zone v_timezone
+      )::integer as distinct_sale_dates
     from eligible_starts as product
     join selected_sales as sale
-      on product.sales_observable_start is not null
-     and sale.sold_at >= product.sales_observable_start::timestamp at time zone v_timezone
+      on sale.sold_at >= product.inventory_observable_start::timestamp at time zone v_timezone
      and sale.sold_at < v_window_end
     join public.sale_items as item
       on item.business_id = p_business_id
