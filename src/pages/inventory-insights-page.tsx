@@ -33,13 +33,22 @@ function salesExplanation(product: SmartInventoryProduct, windowLabel: string, w
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
   if (observation.contextCode === "INSUFFICIENT_HISTORY") return `No eligible sales history is available yet for the selected ${formatMonthCount(windowMonths)} period.`
-  if (observation.contextCode === "NO_ELIGIBLE_SALES") return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period, but none qualify for the current estimate history.`
+  if (observation.contextCode === "NO_ELIGIBLE_SALES") {
+    if (product.daysOfStock.status === "PROVISIONAL_ESTIMATE" && product.daysOfStock.estimateBasis === "RECORDED_SALES_FALLBACK") {
+      return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period. Basis uses this limited activity for the provisional estimate because there is not yet a full eligible month.`
+    }
+    return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period, but none qualify for the current estimate history.`
+  }
   if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${formatMonthCount(windowMonths)} (${windowLabel}).`
   if (observation.eligibleMonths < windowMonths) return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period. Eligible sales history for the estimate covers ${formatMonthCount(observation.eligibleMonths)} of ${formatMonthCount(windowMonths)} selected months.`
   return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${formatMonthCount(windowMonths)}.`
 }
 
 function estimateExplanation(product: SmartInventoryProduct, windowMonths: number) {
+  if (product.daysOfStock.status === "PROVISIONAL_ESTIMATE") {
+    const saleDays = product.daysOfStock.basisSaleDates ?? product.salesObservation.distinctSaleDates ?? 0
+    return `Provisional estimate: ${formatEstimatedDays(product.daysOfStock.estimatedDays)} based on the available sales across ${saleDays} ${saleDays === 1 ? "sale day" : "sale days"}. This is an early guide, not a reliable sales pattern yet.`
+  }
   if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") {
     const eligibleMonths = product.salesObservation.eligibleMonths
     return eligibleMonths < windowMonths
@@ -91,12 +100,12 @@ function ProductInsight({ product, windowLabel, restockWarningDays, windowMonths
           <h2 className="truncate font-semibold">{product.productName}</h2>
           <p className="mt-1 text-xs text-muted-foreground">SKU {product.productSku || "Not provided"}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><StockState state={product.stock.state} />{product.stock.reorderAttention && product.stock.state === "IN_STOCK" && <Badge className="border-amber-300 bg-amber-50 text-amber-800" variant="outline">Restock soon</Badge>}</div>
+        <div className="flex flex-wrap items-center gap-2"><StockState state={product.stock.state} />{product.daysOfStock.status === "PROVISIONAL_ESTIMATE" && <Badge variant="outline">Provisional estimate</Badge>}{product.stock.reorderAttention && product.stock.state === "IN_STOCK" && <Badge className="border-amber-300 bg-amber-50 text-amber-800" variant="outline">Restock soon</Badge>}</div>
       </div>
       <dl className="mt-5 grid gap-4 sm:grid-cols-3">
         <div><dt className="text-xs text-muted-foreground">Current Stock</dt><dd className="mt-1 font-medium">{formatSmartQuantity(product.stock.currentQuantity)} units</dd></div>
         <div><dt className="text-xs text-muted-foreground">Recorded Sales</dt><dd className="mt-1 font-medium">{product.salesObservation.recordedSalesQuantity === null ? "Unavailable" : `${formatSmartQuantity(product.salesObservation.recordedSalesQuantity)} units`}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Estimated Days of Stock</dt><dd className="mt-1 font-medium">{product.daysOfStock.status === "ESTIMATE_AVAILABLE" ? formatEstimatedDays(product.daysOfStock.estimatedDays) : "Unavailable"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Estimated Days of Stock</dt><dd className="mt-1 font-medium">{product.daysOfStock.status !== "DAYS_ESTIMATE_UNAVAILABLE" ? formatEstimatedDays(product.daysOfStock.estimatedDays) : "Unavailable"}</dd></div>
       </dl>
       <div className="mt-5 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
         <p>{stockExplanation}</p>

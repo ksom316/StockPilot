@@ -103,6 +103,20 @@ describe("Smart Inventory experience", () => {
     expect(screen.getByText(/Movement history covers 2 of 6 months; this does not prevent a sales-based estimate/i)).toBeInTheDocument()
   })
 
+  it("shows a provisional estimate from a single recorded sale day", () => {
+    const provisional = product({
+      stock: { currentQuantity: "10.000", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false },
+      salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "NO_ELIGIBLE_SALES", recordedSalesQuantity: "2.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+      daysOfStock: { status: "PROVISIONAL_ESTIMATE", unavailableReason: null, estimatedDays: "5.000", estimateBasis: "RECORDED_SALES_FALLBACK", basisSaleDates: 1 },
+    })
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot([provisional]), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText("5.0 days")).toBeInTheDocument()
+    expect(screen.getByText("Provisional estimate")).toBeInTheDocument()
+    expect(screen.getByText(/Provisional estimate: 5.0 days based on the available sales across 1 sale day/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 units recorded during the selected period\. Basis uses this limited activity for the provisional estimate/i)).toBeInTheDocument()
+  })
+
   it("does not claim there were no sales when recorded sales fall outside estimate history", () => {
     const outsideEligibleHistory = product({
       stock: { currentQuantity: "10.000", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false },
@@ -115,15 +129,17 @@ describe("Smart Inventory experience", () => {
     expect(screen.queryByText(/No sales were recorded in the last 1 completed months/i)).not.toBeInTheDocument()
   })
 
-  it("explains exactly how many additional sales days are needed for a stock-days estimate", () => {
+  it("shows a provisional estimate before the three-sale-day reliability threshold", () => {
     const fewerDays = product({
-      salesObservation: { enabled: true, eligibleMonths: 1, completeWindow: true, contextCode: "RECORDED_SALES_OBSERVED", recordedSalesQuantity: "2.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: null },
-      daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "FEWER_THAN_THREE_SALE_DATES", estimatedDays: null },
+      stock: { currentQuantity: "4.500", lowStockThreshold: "5.000", state: "LOW_STOCK", reorderAttention: true },
+      salesObservation: { enabled: true, eligibleMonths: 1, completeWindow: true, contextCode: "RECORDED_SALES_OBSERVED", recordedSalesQuantity: "12.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: "12.000" },
+      daysOfStock: { status: "PROVISIONAL_ESTIMATE", unavailableReason: null, estimatedDays: "0.375", estimateBasis: "ELIGIBLE_HISTORY", basisSaleDates: 1 },
     })
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot([fewerDays]), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
-    expect(screen.getByText("Sales have been recorded on 1 of the 3 different days needed. Record sales on 2 more days to unlock this estimate.")).toBeInTheDocument()
-    expect(screen.getByText("Unavailable")).toBeInTheDocument()
+    expect(screen.getByText("0.4 days")).toBeInTheDocument()
+    expect(screen.getByText("Provisional estimate")).toBeInTheDocument()
+    expect(screen.getByText(/based on the available sales across 1 sale day/i)).toBeInTheDocument()
   })
 
   it("explains incomplete history and products with no recent sales", () => {
