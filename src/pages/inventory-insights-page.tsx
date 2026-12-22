@@ -31,7 +31,7 @@ function salesExplanation(product: SmartInventoryProduct, windowLabel: string, w
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
   if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowDays}-day Sales estimate (${observation.eligibleDays} of ${windowDays} eligible days).`
-  if (observation.contextCode === "NO_RECORDED_SALES_30D") return `No Recorded Sales during the last ${windowDays} completed days (${windowLabel}).`
+  if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${windowDays} completed days (${windowLabel}).`
   return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${windowDays} completed days.`
 }
 
@@ -41,7 +41,7 @@ function estimateExplanation(product: SmartInventoryProduct, windowDays: number)
     case "SALES_DISABLED": return "Turn on the Sales module and record sales to get a stock-days estimate."
     case "INSUFFICIENT_HISTORY": return `Basis has only ${product.salesObservation.eligibleDays} of the ${windowDays} completed days needed. More history is needed before this estimate can be trusted.`
     case "OUT_OF_STOCK": return "There is no stock left to estimate. Restock this product to see how many days your stock may last."
-    case "ZERO_RECORDED_SALES": return "No sales were recorded in the last 30 completed days, so Basis cannot calculate how quickly this product is selling."
+    case "ZERO_RECORDED_SALES": return `No sales were recorded in the last ${windowDays} completed days, so Basis cannot calculate how quickly this product is selling.`
     case "FEWER_THAN_THREE_SALE_DATES": {
       const recordedDays = product.salesObservation.distinctSaleDates ?? 0
       const daysNeeded = Math.max(0, 3 - recordedDays)
@@ -52,8 +52,8 @@ function estimateExplanation(product: SmartInventoryProduct, windowDays: number)
 }
 
 function movementExplanation(product: SmartInventoryProduct, windowDays: number) {
-  if (product.inventoryMovementObservation.contextCode === "NO_RECORDED_INVENTORY_MOVEMENTS_30D") return "No recorded inventory movements during the last ${windowDays} completed days."
-  if (product.inventoryMovementObservation.contextCode === "INSUFFICIENT_HISTORY") return "Inventory movement history is not complete for this 30-day window."
+  if (product.inventoryMovementObservation.contextCode === "NO_RECORDED_INVENTORY_MOVEMENTS") return `No recorded inventory movements during the last ${windowDays} completed days.`
+  if (product.inventoryMovementObservation.contextCode === "INSUFFICIENT_HISTORY") return `Inventory movement history is not complete for this ${windowDays}-day window.`
   return null
 }
 
