@@ -245,6 +245,8 @@ begin
         'complete_window', v_sales_enabled and fact.sales_eligible_months = v_sales_window_months,
         'context_code', case
           when not v_sales_enabled then 'SALES_DISABLED'
+          when fact.sales_eligible_months = 0
+            and fact.recorded_sales_quantity > 0 then 'NO_ELIGIBLE_SALES'
           when fact.sales_eligible_months = 0 then 'INSUFFICIENT_HISTORY'
           when fact.recorded_sales_quantity = 0 then 'NO_RECORDED_SALES'
           when fact.estimate_sales_quantity = 0 then 'NO_ELIGIBLE_SALES'
