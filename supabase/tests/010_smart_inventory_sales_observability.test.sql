@@ -140,9 +140,24 @@ select is(
   'sufficient established Sales coverage remains eligible for an estimate'
 );
 select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'sales_observation'->>'eligible_months',
+  '1',
+  'one eligible completed month is accepted within the configured two-month window'
+);
+select is(
   public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'days_of_stock'->>'estimated_days',
   '60.0000000000000000',
-  'eligible days-of-stock calculation preserves exact numeric behavior'
+  'provisional days-of-stock calculation uses only the eligible month'
+);
+select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'inventory_movement_observation'->>'complete_window',
+  'false',
+  'movement history is independently incomplete'
+);
+select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'days_of_stock'->>'status',
+  'ESTIMATE_AVAILABLE',
+  'incomplete movement history does not block the sales-based estimate'
 );
 reset role;
 
