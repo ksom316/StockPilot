@@ -76,14 +76,14 @@ describe("Smart Inventory experience", () => {
     const products = [
       product(),
       product({ productId: "product-2", productName: "Out Product", stock: { currentQuantity: "0.000", lowStockThreshold: "0.000", state: "OUT_OF_STOCK", reorderAttention: true }, salesObservation: { enabled: true, eligibleMonths: 1, completeWindow: true, contextCode: "NO_RECORDED_SALES", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "OUT_OF_STOCK", estimatedDays: null } }),
-      product({ productId: "product-3", productName: "New Product", stock: { currentQuantity: "8.250", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false }, salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "INSUFFICIENT_HISTORY", recordedSalesQuantity: "1.250", distinctSaleDates: 1, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "INSUFFICIENT_HISTORY", estimatedDays: null } }),
+      product({ productId: "product-3", productName: "New Product", stock: { currentQuantity: "8.250", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false }, salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "NO_ELIGIBLE_SALES", recordedSalesQuantity: "1.250", distinctSaleDates: 0, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "INSUFFICIENT_HISTORY", estimatedDays: null } }),
     ]
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(products), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
     expect(screen.getAllByText("Out of Stock").length).toBeGreaterThan(0)
     expect(screen.getAllByText("In Stock").length).toBeGreaterThan(0)
     expect(screen.getByText(/No Recorded Sales during the last 1 month/i)).toBeInTheDocument()
-    expect(screen.getByText("No eligible sales history is available yet for the selected 1 month period.")).toBeInTheDocument()
+    expect(screen.getByText("1.25 units recorded during the selected period, but none qualify for the current estimate history.")).toBeInTheDocument()
     expect(screen.queryByText(/Slow|Poor Seller|Low Demand/i)).not.toBeInTheDocument()
   })
 
@@ -119,7 +119,7 @@ describe("Smart Inventory experience", () => {
       product({
         productId: "product-incomplete",
         productName: "New Product",
-        salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "INSUFFICIENT_HISTORY", recordedSalesQuantity: "1.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: null },
+        salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "NO_ELIGIBLE_SALES", recordedSalesQuantity: "1.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
         daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "INSUFFICIENT_HISTORY", estimatedDays: null },
       }),
       product({
@@ -131,7 +131,7 @@ describe("Smart Inventory experience", () => {
     ]
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(products), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
-    expect(screen.getByText(/No eligible sales history is available yet for the selected 1 month period/i)).toBeInTheDocument()
+    expect(screen.getByText(/1 unit recorded during the selected period, but none qualify for the current estimate history/i)).toBeInTheDocument()
     expect(screen.getByText(/no sales were recorded in the last 1 month/i)).toBeInTheDocument()
   })
 
