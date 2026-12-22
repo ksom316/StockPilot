@@ -95,7 +95,7 @@ function ProductInsight({ product, windowLabel, restockWarningDays, windowMonths
           <h2 className="truncate font-semibold">{product.productName}</h2>
           <p className="mt-1 text-xs text-muted-foreground">SKU {product.productSku || "Not provided"}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><StockState state={product.stock.state} />{product.stock.reorderAttention && product.stock.state === "IN_STOCK" && <Badge className="border-amber-300 bg-amber-50 text-amber-800" variant="outline">Restock soon</Badge>}</div>
+        <div className="flex flex-wrap items-center gap-2"><StockState state={product.stock.state} />{product.daysOfStock.status === "PROVISIONAL_ESTIMATE" && <Badge variant="outline">Provisional estimate</Badge>}{product.stock.reorderAttention && product.stock.state === "IN_STOCK" && <Badge className="border-amber-300 bg-amber-50 text-amber-800" variant="outline">Restock soon</Badge>}</div>
       </div>
       <dl className="mt-5 grid gap-4 sm:grid-cols-3">
         <div><dt className="text-xs text-muted-foreground">Current Stock</dt><dd className="mt-1 font-medium">{formatSmartQuantity(product.stock.currentQuantity)} units</dd></div>
