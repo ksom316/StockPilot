@@ -205,7 +205,7 @@ describe("Smart Inventory configurable sales history", () => {
   })
 
   it("uses the selected window in the product explanation", () => {
-    const selected = { ...snapshot(), salesWindowMonths: 3, window: { startDate: "2026-09-22", endDateExclusive: "2026-12-21", completedBusinessMonths: 3 } }
+    const selected = { ...snapshot(), salesWindowMonths: 3, window: { startDate: "2026-09-01", endDateExclusive: "2026-12-01", completedBusinessMonths: 3 } }
     const noSales = product({
       salesObservation: { enabled: true, eligibleMonths: 3, completeWindow: true, contextCode: "NO_RECORDED_SALES", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
       daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "ZERO_RECORDED_SALES", estimatedDays: null },
