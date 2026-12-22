@@ -130,6 +130,28 @@ export function InventoryInsightsPage() {
       {snapshot && !query.isError && (
         <>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold">Restock warning</h2>
+                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Basis checks recorded sales across the last 30 completed business days. When reliable sales history shows that current stock may last no longer than this setting, the product is flagged for restocking. Existing low-stock and out-of-stock warnings remain active.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Current setting: {snapshot.restockWarningDays} days · Default: 7 days</p>
+              </div>
+              {(role === "owner" || role === "manager") ? (
+                <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); const value = Number(restockDays); if (Number.isInteger(value) && value >= 1 && value <= 365) restockMutation.mutate(value) }}>
+                  <label className="grid gap-1 text-sm font-medium">Warn when estimated stock reaches
+                    <span className="flex items-center gap-2">
+                      <input aria-label="Restock warning days" className="h-10 w-24 rounded-md border border-border bg-background px-3 text-sm" inputMode="numeric" max={365} min={1} onChange={(event) => setRestockDays(event.target.value)} type="number" value={restockDays} />
+                      <span className="text-sm text-muted-foreground">days</span>
+                    </span>
+                  </label>
+                  <Button disabled={restockMutation.isPending || !/^\d+$/.test(restockDays) || Number(restockDays) < 1 || Number(restockDays) > 365 || Number(restockDays) === snapshot.restockWarningDays} type="submit">{restockMutation.isPending ? "Saving…" : "Save setting"}</Button>
+                </form>
+              ) : <p className="text-sm text-muted-foreground">Only owners and managers can change this setting.</p>}
+            </div>
+            {restockMutation.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn't save this setting. Please try again.</p>}
+            {restockMutation.isSuccess && <p className="mt-3 text-sm text-primary" role="status">Restock warning updated.</p>}
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div><h2 className="font-semibold">Attention on this page</h2><p className="mt-1 text-sm text-muted-foreground">Counts reflect only the currently loaded page, not the full catalog.</p></div>
               <p className="text-sm text-muted-foreground">{snapshot.pagination.totalItems} active {snapshot.pagination.totalItems === 1 ? "product" : "products"} · Page {snapshot.pagination.page} of {Math.max(snapshot.pagination.totalPages, 1)}</p>
