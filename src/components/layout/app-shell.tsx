@@ -63,7 +63,7 @@ export function AppShell() {
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <BrandMark className="size-7 rounded-md" decorative />
               </span>
-              <span className="hidden sm:inline">StockPilot</span>
+              <span className="hidden sm:inline">Basis</span>
             </Link>
             <nav aria-label="Account navigation" className="flex items-center gap-3 text-sm">
               <ThemeToggle />
@@ -109,7 +109,7 @@ export function AppShell() {
             </span>
             {!collapsed && (
               <span className="min-w-0">
-                <span className="block text-sm font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">StockPilot</span>
+                <span className="block text-sm font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Basis</span>
                 <WorkspaceSwitcher />
               </span>
             )}
