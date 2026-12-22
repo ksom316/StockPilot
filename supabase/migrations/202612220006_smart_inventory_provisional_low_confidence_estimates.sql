@@ -286,12 +286,20 @@ begin
         else null
       end as estimate_basis,
       case when facts.estimate_sales_quantity > 0
-        then facts.sales_observable_start
+        then (
+          select min((sale.sold_at at time zone v_timezone)::date)
+          from selected_sales as sale
+          join public.sale_items as item
+            on item.business_id = p_business_id
+           and item.sale_id = sale.id
+           and item.product_id = facts.id
+          where sale.sold_at >= facts.sales_observable_start::timestamp at time zone v_timezone
+        )
         else facts.provisional_first_sale_date
       end as basis_first_sale_date,
       case when facts.estimate_sales_quantity > 0
         then (
-          select min((sale.sold_at at time zone v_timezone)::date)
+          select max((sale.sold_at at time zone v_timezone)::date)
           from selected_sales as sale
           join public.sale_items as item
             on item.business_id = p_business_id
