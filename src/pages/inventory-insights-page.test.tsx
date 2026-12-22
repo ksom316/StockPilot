@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createBusinessValue, testBusiness, testMembership, TestBusinessProvider } from "@/test/auth-test-utils"
 
-const queryMocks = vi.hoisted(() => ({ useSnapshot: vi.fn() }))
+const queryMocks = vi.hoisted(() => ({ useSnapshot: vi.fn(), useUpdateRestockDays: vi.fn() }))
 vi.mock("@/features/smart-inventory/smart-inventory-queries", () => ({
   SMART_INVENTORY_PAGE_SIZE: 2,
-  useSmartInventorySnapshot: queryMocks.useSnapshot,
+  useSmartInventorySnapshot: queryMocks.useSnapshot,\n  useUpdateSmartInventoryRestockDays: queryMocks.useUpdateRestockDays,
 }))
 
 import { InventoryInsightsPage } from "@/pages/inventory-insights-page"
@@ -27,7 +27,7 @@ const product = (overrides: Record<string, unknown> = {}) => ({
 const snapshot = (products = [product()]) => ({
   businessId: testBusiness.id,
   timezone: "UTC",
-  asOfDate: "2026-09-22",
+  asOfDate: "2026-09-22",\n  restockWarningDays: 7,
   window: { startDate: "2026-08-23", endDateExclusive: "2026-09-22", completedBusinessDates: 30 },
   modules: { smartInsightsEnabled: true, salesEnabled: true },
   pagination: { page: 1, pageSize: 2, totalItems: products.length, totalPages: 1 },
@@ -41,7 +41,7 @@ function renderPage(overrides: Partial<Parameters<typeof createBusinessValue>[0]
 describe("Smart Inventory experience", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    queryMocks.useSnapshot.mockReturnValue({ data: snapshot(), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot(), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })\n    queryMocks.useUpdateRestockDays.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false })
   })
 
   it("shows factual stock, Recorded Sales, estimate, and explanation text", () => {
