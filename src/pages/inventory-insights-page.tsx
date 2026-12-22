@@ -38,11 +38,15 @@ function salesExplanation(product: SmartInventoryProduct, windowLabel: string) {
 function estimateExplanation(product: SmartInventoryProduct) {
   if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") return `Based on Recorded Sales across the last 30 completed days: ${formatEstimatedDays(product.daysOfStock.estimatedDays)}.`
   switch (product.daysOfStock.unavailableReason) {
-    case "SALES_DISABLED": return "Sales-based estimates are unavailable because Sales is disabled."
-    case "INSUFFICIENT_HISTORY": return "Not enough complete history yet for this estimate."
-    case "OUT_OF_STOCK": return "Current stock is already zero."
-    case "ZERO_RECORDED_SALES": return "No recent Recorded Sales rate is available for this estimate."
-    case "FEWER_THAN_THREE_SALE_DATES": return "More Recorded Sales history is needed for this estimate."
+    case "SALES_DISABLED": return "Turn on the Sales module and record sales to get a stock-days estimate."
+    case "INSUFFICIENT_HISTORY": return `Basis has only ${product.salesObservation.eligibleDays} of the 30 completed days needed. More history is needed before this estimate can be trusted.`
+    case "OUT_OF_STOCK": return "There is no stock left to estimate. Restock this product to see how many days your stock may last."
+    case "ZERO_RECORDED_SALES": return "No sales were recorded in the last 30 completed days, so Basis cannot calculate how quickly this product is selling."
+    case "FEWER_THAN_THREE_SALE_DATES": {
+      const recordedDays = product.salesObservation.distinctSaleDates ?? 0
+      const daysNeeded = Math.max(0, 3 - recordedDays)
+      return `Sales have been recorded on ${recordedDays} of the 3 different days needed. Record sales on ${daysNeeded} more ${daysNeeded === 1 ? "day" : "days"} to unlock this estimate.`
+    }
     default: return "This estimate is not available for the current facts."
   }
 }
