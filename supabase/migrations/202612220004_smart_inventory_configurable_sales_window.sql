@@ -268,8 +268,7 @@ begin
           when fact.distinct_sale_dates < 3 then 'FEWER_THAN_THREE_SALE_DATES'
           else null
         end,
-        -- The actual calendar-day count avoids assuming every month has 30 days.
-        -- as the canonical input. PostgreSQL numeric remains authoritative.
+        -- Use the exact number of calendar days in the selected completed months.
         'estimated_days', case
           when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months
             and fact.distinct_sale_dates >= 3 and fact.estimate_sales_quantity > 0
