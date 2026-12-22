@@ -178,7 +178,9 @@ begin
       -- module's current observation boundary. Existing transactions remain
       -- visible, but only eligible transactions feed the provisional estimate.
       sum(item.inventory_quantity) filter (
-        where sale.sold_at >= product.inventory_observable_start::timestamp at time zone v_timezone
+        -- Keep every sale made after this product was created visible in the
+        -- selected window, including its first partial calendar month.
+        where sale.sold_at >= product.created_at
       )::numeric as recorded_sales_quantity,
       sum(item.inventory_quantity) filter (
         where product.sales_observable_start is not null
