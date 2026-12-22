@@ -1,6 +1,6 @@
-# StockPilot
+# Basis
 
-StockPilot is a modular inventory and business intelligence SaaS. Inventory is the only required module; businesses will be able to opt into capabilities such as sales, purchasing, expenses and profit, customers, analytics, smart insights, and team management independently.
+Basis is an inventory-first business management platform that brings day-to-day operations, financial visibility, and business intelligence into one modular workspace. Inventory is the only required module; businesses will be able to opt into capabilities such as sales, purchasing, expenses and profit, customers, analytics, smart insights, and team management independently.
 
 This repository currently contains the application foundation and the initial multi-tenant identity, module, and inventory database schema. No business feature UI has been implemented yet.
 
