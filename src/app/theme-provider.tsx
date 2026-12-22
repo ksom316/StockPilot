@@ -9,11 +9,13 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({ theme: "light", setTheme: () => undefined, toggleTheme: () => undefined })
-const STORAGE_KEY = "stockpilot-theme"
+const STORAGE_KEY = "basis-theme"
+const LEGACY_STORAGE_KEY = "stockpilot-theme"
 
 function readStoredTheme(): Theme {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light"
+    const savedTheme = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)
+    return savedTheme === "dark" ? "dark" : "light"
   } catch {
     return "light"
   }
