@@ -148,8 +148,13 @@ select is(
 );
 select is(
   public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'days_of_stock'->>'estimated_days',
-  '60.0000000000000000',
-  'provisional days-of-stock calculation uses only the eligible month'
+  '52.5000000000000000',
+  'provisional estimate includes eligible sales from the product first partial month'
+);
+select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'sales_observation'->>'distinct_sale_dates',
+  '4',
+  'sale on the product first partial month counts as an eligible sale date'
 );
 select is(
   public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'inventory_movement_observation'->>'complete_window',
