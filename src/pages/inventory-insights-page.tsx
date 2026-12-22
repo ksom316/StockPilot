@@ -32,7 +32,7 @@ function formatMonthCount(months: number) { return `${months} ${months === 1 ? "
 function salesExplanation(product: SmartInventoryProduct, windowLabel: string, windowMonths: number) {
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
-  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded across ${observation.distinctSaleDates ?? 0} separate Sales dates; only ${observation.eligibleMonths} of ${windowMonths} months are available so far.`
+  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded across ${observation.distinctSaleDates ?? 0} separate Sales dates so far.`
   if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${formatMonthCount(windowMonths)} (${windowLabel}).`
   return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${formatMonthCount(windowMonths)}.`
 }
