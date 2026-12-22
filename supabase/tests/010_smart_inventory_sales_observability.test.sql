@@ -28,7 +28,7 @@ where business_id = '10000000-0000-0000-0000-000000000911'
 -- real enable establishes a fresh observability boundary.
 alter table public.business_modules disable trigger business_modules_set_updated_at;
 update public.business_modules
-set updated_at = current_timestamp - interval '40 days'
+set updated_at = date_trunc('month', current_timestamp) - interval '2 months'
 where business_id = '10000000-0000-0000-0000-000000000911'
   and module = 'sales';
 alter table public.business_modules enable trigger business_modules_set_updated_at;
@@ -86,7 +86,7 @@ select ok(
 -- the complete observation window.
 alter table public.business_modules disable trigger business_modules_set_updated_at;
 update public.business_modules
-set updated_at = current_timestamp - interval '40 days'
+set updated_at = date_trunc('month', current_timestamp) - interval '2 months'
 where business_id = '10000000-0000-0000-0000-000000000911'
   and module = 'sales';
 alter table public.business_modules enable trigger business_modules_set_updated_at;
@@ -117,6 +117,11 @@ values
   ('50000000-0000-0000-0000-000000000911', '10000000-0000-0000-0000-000000000911', 1, current_date - 45 + time '12:00', 1.0000, 1.0000, '00000000-0000-0000-0000-000000000911'),
   ('50000000-0000-0000-0000-000000000912', '10000000-0000-0000-0000-000000000911', 2, current_date - 38 + time '12:00', 2.0000, 2.0000, '00000000-0000-0000-0000-000000000911'),
   ('50000000-0000-0000-0000-000000000913', '10000000-0000-0000-0000-000000000911', 3, current_date - 31 + time '12:00', 4.0000, 4.0000, '00000000-0000-0000-0000-000000000911');
+
+insert into public.smart_inventory_settings (business_id, sales_window_months)
+values ('10000000-0000-0000-0000-000000000911', 2)
+on conflict (business_id) do update
+set sales_window_months = excluded.sales_window_months;
 
 insert into public.sale_items (
   business_id, sale_id, product_id, product_name, product_sku,
