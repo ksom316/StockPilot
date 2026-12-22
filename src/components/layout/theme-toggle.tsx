@@ -4,7 +4,7 @@ import { useTheme } from "@/app/theme-provider"
 import { Button } from "@/components/ui/button"
 
 export function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme()
+  const { theme, toggleTheme, colorTheme, toggleColorTheme } = useTheme()
   const nextTheme = theme === "dark" ? "light" : "dark"
 
   return (
