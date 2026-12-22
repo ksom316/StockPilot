@@ -98,7 +98,7 @@ describe("Smart Inventory experience", () => {
     queryMocks.useSnapshot.mockReturnValue({ data: selected, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
     expect(screen.getByText("300.0 days")).toBeInTheDocument()
-    expect(screen.getByText(/2 units recorded across 4 Sales dates in 2 of 6 selected months/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 units recorded during the selected period\. Eligible sales history for the estimate covers 2 months of 6 months selected/i)).toBeInTheDocument()
     expect(screen.getByText(/Early estimate: 300.0 days based on 2 of 6 months of sales/i)).toBeInTheDocument()
     expect(screen.getByText(/Movement history covers 2 of 6 months; this does not prevent a sales-based estimate/i)).toBeInTheDocument()
   })
