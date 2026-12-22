@@ -86,10 +86,10 @@ function parseSnapshot(value: unknown): SmartInventorySnapshot {
   if (!Array.isArray(record.products)) throw new SmartInventoryDataError("Smart Inventory returned an invalid product list.")
   const restockWarningDays = requireInteger(record, "restock_warning_days")
   const salesWindowMonths = requireInteger(record, "sales_window_months")
-  if (salesWindowDays !== 30 && salesWindowDays !== 60 && salesWindowDays !== 90) throw new SmartInventoryDataError("Smart Inventory returned an invalid sales history period.")
+  if (salesWindowMonths < 1 || salesWindowMonths > 12) throw new SmartInventoryDataError("Smart Inventory returned an invalid sales history period.")
   if (restockWarningDays < 1 || restockWarningDays > 365) throw new SmartInventoryDataError("Smart Inventory returned an invalid restock warning.")
   return {
-    businessId: requireString(record, "business_id"), timezone: requireString(record, "timezone"), asOfDate: requireString(record, "as_of_date"), restockWarningDays, salesWindowDays: salesWindowDays as 30 | 60 | 90,
+    businessId: requireString(record, "business_id"), timezone: requireString(record, "timezone"), asOfDate: requireString(record, "as_of_date"), restockWarningDays, salesWindowMonths,
     window: { startDate: requireString(window, "start_date"), endDateExclusive: requireString(window, "end_date_exclusive"), completedBusinessMonths: requireInteger(window, "completed_business_months") },
     modules: { smartInsightsEnabled: requireBoolean(modules, "smart_insights_enabled"), salesEnabled: requireBoolean(modules, "sales_enabled") },
     pagination: { page: requireInteger(pagination, "page"), pageSize: requireInteger(pagination, "page_size"), totalItems: requireInteger(pagination, "total_items"), totalPages: requireInteger(pagination, "total_pages") },
