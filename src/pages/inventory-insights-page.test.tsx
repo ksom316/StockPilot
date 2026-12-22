@@ -56,7 +56,7 @@ describe("Smart Inventory experience", () => {
     const mutate = vi.fn()
     queryMocks.useUpdateRestockDays.mockReturnValue({ mutate, isPending: false, isError: false, isSuccess: false })
     renderPage()
-    expect(screen.getByText(/Current setting: 7 days/)).toBeInTheDocument()
+    expect(screen.getByText(/Restock warning: 7 days/)).toBeInTheDocument()
     await user.clear(screen.getByRole("spinbutton", { name: "Restock warning days" }))
     await user.type(screen.getByRole("spinbutton", { name: "Restock warning days" }), "14")
     await user.click(screen.getByRole("button", { name: "Save setting" }))
@@ -75,7 +75,7 @@ describe("Smart Inventory experience", () => {
   it("renders all factual stock states and backend contexts without inventing classifications", () => {
     const products = [
       product(),
-      product({ productId: "product-2", productName: "Out Product", stock: { currentQuantity: "0.000", lowStockThreshold: "0.000", state: "OUT_OF_STOCK", reorderAttention: true }, salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_SALES_30D", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "OUT_OF_STOCK", estimatedDays: null } }),
+      product({ productId: "product-2", productName: "Out Product", stock: { currentQuantity: "0.000", lowStockThreshold: "0.000", state: "OUT_OF_STOCK", reorderAttention: true }, salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_SALES", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "OUT_OF_STOCK", estimatedDays: null } }),
       product({ productId: "product-3", productName: "New Product", stock: { currentQuantity: "8.250", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false }, salesObservation: { enabled: true, eligibleDays: 4, completeWindow: false, contextCode: "INSUFFICIENT_HISTORY", recordedSalesQuantity: "1.250", distinctSaleDates: 1, averageRecordedQuantityPerDay: null }, daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "INSUFFICIENT_HISTORY", estimatedDays: null } }),
     ]
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(products), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
@@ -123,7 +123,7 @@ describe("Smart Inventory experience", () => {
     const salesDisabled = product({
       salesObservation: { enabled: false, eligibleDays: 0, completeWindow: false, contextCode: "SALES_DISABLED", recordedSalesQuantity: null, distinctSaleDates: null, averageRecordedQuantityPerDay: null },
       daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "SALES_DISABLED", estimatedDays: null },
-      inventoryMovementObservation: { eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_INVENTORY_MOVEMENTS_30D", movementCount: 0, netMovementQuantity: "0.000" },
+      inventoryMovementObservation: { eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_INVENTORY_MOVEMENTS", movementCount: 0, netMovementQuantity: "0.000" },
     })
     queryMocks.useSnapshot.mockReturnValue({ data: { ...snapshot([salesDisabled]), modules: { smartInsightsEnabled: true, salesEnabled: false } }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
