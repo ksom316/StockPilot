@@ -62,7 +62,7 @@ export function SignupPage() {
 
   if (confirmationEmail) {
     return (
-      <AuthCard description="Confirm your email to finish creating your StockPilot account." title="Check your email">
+      <AuthCard description="Confirm your email to finish creating your Basis account." title="Check your email">
         <div className="text-center">
           <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <MailCheck aria-hidden="true" className="size-6" />
