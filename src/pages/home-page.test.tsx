@@ -12,7 +12,7 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("link", { name: /get started/i })[0]).toHaveAttribute("href", "/signup")
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login")
     expect(screen.getByRole("heading", { name: /built around how a business actually runs/i })).toBeInTheDocument()
-    expect(screen.getByLabelText("StockPilot product preview")).toBeInTheDocument()
+    expect(screen.getByLabelText("Basis product preview")).toBeInTheDocument()
     expect(screen.getByText("Recorded data")).toBeInTheDocument()
     expect(screen.getByText("Optional AI explanation")).toBeInTheDocument()
   })
