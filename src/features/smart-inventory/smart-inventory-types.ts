@@ -57,6 +57,7 @@ export interface SmartInventorySnapshot {
   timezone: string
   asOfDate: string
   restockWarningDays: number
+  salesWindowDays: 30 | 60 | 90
   window: {
     startDate: string
     endDateExclusive: string
