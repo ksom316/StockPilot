@@ -4,7 +4,7 @@ interface BrandMarkProps {
   decorative?: boolean
 }
 
-export function BrandMark({ alt = "StockPilot", className, decorative = false }: BrandMarkProps) {
+export function BrandMark({ alt = "Basis", className, decorative = false }: BrandMarkProps) {
   return (
     <img
       alt={decorative ? "" : alt}
@@ -12,7 +12,7 @@ export function BrandMark({ alt = "StockPilot", className, decorative = false }:
       className={className}
       decoding="async"
       height="32"
-      src="/stockpilot-icon.png"
+      src="/basis-mark.svg"
       width="32"
     />
   )
