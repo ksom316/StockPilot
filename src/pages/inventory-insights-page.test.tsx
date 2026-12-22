@@ -114,7 +114,7 @@ describe("Smart Inventory experience", () => {
     expect(screen.getByText("5.0 days")).toBeInTheDocument()
     expect(screen.getByText("Provisional estimate")).toBeInTheDocument()
     expect(screen.getByText(/Provisional estimate: 5.0 days based on the available sales across 1 sale day/i)).toBeInTheDocument()
-    expect(screen.getByText(/2 units were recorded, but none fall within the eligible estimate history/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 units recorded during the selected period\. Basis uses this limited activity for the provisional estimate/i)).toBeInTheDocument()
   })
 
   it("does not claim there were no sales when recorded sales fall outside estimate history", () => {
