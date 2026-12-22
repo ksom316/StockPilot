@@ -33,6 +33,7 @@ function salesExplanation(product: SmartInventoryProduct, windowLabel: string, w
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
   if (observation.contextCode === "INSUFFICIENT_HISTORY") return `No eligible sales history is available yet for the selected ${formatMonthCount(windowMonths)} period.`
+  if (observation.contextCode === "NO_ELIGIBLE_SALES") return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period, but none qualify for the current estimate history.`
   if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${formatMonthCount(windowMonths)} (${windowLabel}).`
   if (observation.eligibleMonths < windowMonths) return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded during the selected period. Eligible sales history for the estimate covers ${formatMonthCount(observation.eligibleMonths)} of ${formatMonthCount(windowMonths)} selected months.`
   return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${formatMonthCount(windowMonths)}.`
