@@ -6,7 +6,10 @@
     <script>
       try {
         const savedTheme = localStorage.getItem("basis-theme") ?? localStorage.getItem("stockpilot-theme")
-        if (localStorage.getItem("basis-color-theme") === "basis-blue") {\n          document.documentElement.classList.add("basis-blue")\n        }\n        if (savedTheme === "dark") {
+        if (localStorage.getItem("basis-color-theme") === "basis-blue") {
+          document.documentElement.classList.add("basis-blue")
+        }
+        if (savedTheme === "dark") {
           document.documentElement.classList.add("dark")
           document.documentElement.style.colorScheme = "dark"
         }
