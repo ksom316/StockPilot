@@ -53,8 +53,8 @@ function movementExplanation(product: SmartInventoryProduct) {
   return null
 }
 
-function ProductInsight({ product, windowLabel }: { product: SmartInventoryProduct; windowLabel: string }) {
-  const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"\n    ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within the ${product.daysOfStock.status === "ESTIMATE_AVAILABLE" ? "configured restock warning" : "restock warning"} window.`\n    : product.stock.state === "OUT_OF_STOCK"
+function ProductInsight({ product, windowLabel, restockWarningDays }: { product: SmartInventoryProduct; windowLabel: string; restockWarningDays: number }) {
+  const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"\n    ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within your ${restockWarningDays}-day restock warning window.`\n    : product.stock.state === "OUT_OF_STOCK"
     ? "Current stock is zero."
     : product.stock.state === "LOW_STOCK"
       ? `Current stock is ${formatSmartQuantity(product.stock.currentQuantity)} units, at or below the stock threshold of ${formatSmartQuantity(product.stock.lowStockThreshold)}.`
@@ -148,7 +148,7 @@ export function InventoryInsightsPage() {
           <p className="text-xs text-muted-foreground">Search and filters apply to this page only because the Smart Inventory data contract does not provide server-side search or filtering.</p>
 
           {visibleProducts.length === 0 && <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center"><PackageSearch aria-hidden="true" className="mx-auto size-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">{pageProducts.length === 0 ? "No active products to analyze." : "No matching products on this page."}</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{pageProducts.length === 0 ? "Add active products to begin reviewing stock facts." : "Adjust the page-scoped search or filter to see another fact on this page."}</p></div>}
-          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} />)}</div>}
+          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} restockWarningDays={snapshot.restockWarningDays} />)}</div>}
 
           {totalPages > 1 && <nav aria-label="Smart Inventory pagination" className="flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-sm"><Button aria-label="Previous Smart Inventory page" disabled={page <= 1 || query.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))} variant="outline"><ChevronLeft aria-hidden="true" className="mr-1 size-4" />Previous</Button><span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span><Button aria-label="Next Smart Inventory page" disabled={page >= totalPages || query.isFetching} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} variant="outline">Next<ChevronRight aria-hidden="true" className="ml-1 size-4" /></Button></nav>}
         </>
