@@ -56,7 +56,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthCard description="Choose a new password for your StockPilot account." title="Create a new password">
+    <AuthCard description="Choose a new password for your Basis account." title="Create a new password">
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
         {formError && <div aria-live="polite" className="rounded-md border border-destructive/25 bg-destructive/8 px-3 py-2.5 text-sm text-destructive" role="alert">{formError}</div>}
         <FormField autoComplete="new-password" autoFocus disabled={isSubmitting} error={errors.password} id="password" label="New password" minLength={8} onChange={(event) => setPassword(event.target.value)} type="password" value={password} />
