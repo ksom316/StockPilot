@@ -27,19 +27,21 @@ function StockState({ state }: { state: SmartInventoryStockState }) {
   return <Badge className={classes} variant="outline">{stockLabels[state]}</Badge>
 }
 
+function formatMonthCount(months: number) { return `${months} ${months === 1 ? "month" : "months"}` }
+
 function salesExplanation(product: SmartInventoryProduct, windowLabel: string, windowMonths: number) {
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
   if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowMonths}-month Sales estimate (${observation.eligibleMonths} of ${windowMonths} eligible months).`
-  if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${windowMonths} completed months (${windowLabel}).`
-  return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${windowMonths} completed months.`
+  if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${formatMonthCount(windowMonths)} (${windowLabel}).`
+  return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${formatMonthCount(windowMonths)}.`
 }
 
 function estimateExplanation(product: SmartInventoryProduct, windowMonths: number) {
   if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") return `Based on Recorded Sales across the last ${windowMonths} completed months: ${formatEstimatedDays(product.daysOfStock.estimatedDays)}.`
   switch (product.daysOfStock.unavailableReason) {
     case "SALES_DISABLED": return "Turn on the Sales module and record sales to get a stock-days estimate."
-    case "INSUFFICIENT_HISTORY": return `Basis has only ${product.salesObservation.eligibleMonths} of the ${windowMonths} completed months needed. More history is needed before this estimate can be trusted.`
+    case "INSUFFICIENT_HISTORY": return `Basis has only ${formatMonthCount(product.salesObservation.eligibleMonths)} of ${formatMonthCount(windowMonths)} needed. More history is needed before this estimate can be trusted.`
     case "OUT_OF_STOCK": return "There is no stock left to estimate. Restock this product to see how many days your stock may last."
     case "ZERO_RECORDED_SALES": return `No sales were recorded in the last ${windowMonths} completed months, so Basis cannot calculate how quickly this product is selling.`
     case "FEWER_THAN_THREE_SALE_DATES": {
