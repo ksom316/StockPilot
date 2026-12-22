@@ -30,7 +30,7 @@ function StockState({ state }: { state: SmartInventoryStockState }) {
 function salesExplanation(product: SmartInventoryProduct, windowLabel: string, windowMonths: number) {
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
-  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowMonths}-day Sales estimate (${observation.eligibleMonths} of ${windowMonths} eligible months).`
+  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowMonths}-month Sales estimate (${observation.eligibleMonths} of ${windowMonths} eligible months).`
   if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${windowMonths} completed months (${windowLabel}).`
   return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${windowMonths} completed months.`
 }
@@ -97,12 +97,12 @@ export function InventoryInsightsPage() {
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<PageFilter>("all")
   const [restockDays, setRestockDays] = useState("7")
-  const [salesWindowMonths, setSalesWindowDays] = useState("1")
+  const [salesWindowMonths, setSalesWindowMonths] = useState("1")
   const restockMutation = useUpdateSmartInventoryRestockDays()
   const salesWindowMutation = useUpdateSmartInventorySalesWindow()
   const query = useSmartInventorySnapshot(page, SMART_INVENTORY_PAGE_SIZE)
   const snapshot = query.data
-  useEffect(() => { if (snapshot) { setRestockDays(String(snapshot.restockWarningDays)); setSalesWindowDays(String(snapshot.salesWindowMonths)) } }, [snapshot?.restockWarningDays, snapshot?.salesWindowMonths])
+  useEffect(() => { if (snapshot) { setRestockDays(String(snapshot.restockWarningDays)); setSalesWindowMonths(String(snapshot.salesWindowMonths)) } }, [snapshot?.restockWarningDays, snapshot?.salesWindowMonths])
 
   const visibleProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
