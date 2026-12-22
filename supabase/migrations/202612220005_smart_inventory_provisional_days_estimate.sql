@@ -22,6 +22,7 @@ declare
   v_window_end timestamptz;
   v_smart_insights_enabled boolean;
   v_sales_enabled boolean;
+  v_sales_observable_from timestamptz;
   v_restock_warning_days integer := 7;
   v_sales_window_months integer := 1;
   v_total_items bigint;
@@ -56,8 +57,9 @@ begin
 
   select
     coalesce(bool_or(module.enabled) filter (where module.module = 'smart_insights'), false),
-    coalesce(bool_or(module.enabled) filter (where module.module = 'sales'), false)
-  into v_smart_insights_enabled, v_sales_enabled
+    coalesce(bool_or(module.enabled) filter (where module.module = 'sales'), false),
+    max(module.updated_at) filter (where module.module = 'sales')
+  into v_smart_insights_enabled, v_sales_enabled, v_sales_observable_from
   from public.business_modules as module
   where module.business_id = p_business_id;
 
@@ -139,18 +141,36 @@ begin
       end as product_observable_start
     from product_dates
   ),
-  eligible_starts as (
+  sales_eligibility as (
     select product_eligibility.*,
+      case
+        when v_sales_observable_from is null then null
+        when (v_sales_observable_from at time zone v_timezone) =
+          date_trunc('month', v_sales_observable_from at time zone v_timezone)
+        then (v_sales_observable_from at time zone v_timezone)::date
+        else (
+          date_trunc('month', v_sales_observable_from at time zone v_timezone)
+          + interval '1 month'
+        )::date
+      end as sales_module_observable_start
+    from product_eligibility
+  ),
+  eligible_starts as (
+    select sales_eligibility.*,
       greatest(
         v_window_start_date,
         product_observable_start
       ) as inventory_observable_start,
       case
-        when v_sales_enabled
-        then greatest(v_window_start_date, product_observable_start)
+        when v_sales_enabled and sales_module_observable_start is not null
+        then greatest(
+          v_window_start_date,
+          product_observable_start,
+          sales_module_observable_start
+        )
         else null
       end as sales_observable_start
-    from product_eligibility
+    from sales_eligibility
   ),
   sales_by_product as (
     select item.product_id,
