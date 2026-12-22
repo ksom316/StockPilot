@@ -17,7 +17,7 @@ export function AuthCard({ title, description, footer, children }: AuthCardProps
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <BrandMark className="size-7 rounded-md" decorative />
           </span>
-          StockPilot
+          Basis
         </Link>
       </div>
       <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
