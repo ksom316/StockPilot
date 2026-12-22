@@ -52,8 +52,8 @@ export function LoginPage() {
   return (
     <AuthCard
       description="Welcome back. Sign in to continue to your workspace."
-      footer={<>New to StockPilot? <Link className="font-medium text-primary hover:underline" to="/signup">Create an account</Link></>}
-      title="Sign in to StockPilot"
+      footer={<>New to Basis? <Link className="font-medium text-primary hover:underline" to="/signup">Create an account</Link></>}
+      title="Sign in to Basis"
     >
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
         {formError && <div aria-live="polite" className="rounded-md border border-destructive/25 bg-destructive/8 px-3 py-2.5 text-sm text-destructive" role="alert">{formError}</div>}
