@@ -52,7 +52,13 @@ function estimateExplanation(product: SmartInventoryProduct, windowMonths: numbe
       ? "An estimate will be available after sales are recorded on at least 3 separate days."
       : `No eligible sales history is available yet for the selected ${formatMonthCount(windowMonths)} period.`
     case "OUT_OF_STOCK": return "There is no stock left to estimate. Restock this product to see how many days your stock may last."
-    case "ZERO_RECORDED_SALES": return `No sales were recorded in the last ${windowMonths} completed months, so Basis cannot calculate how quickly this product is selling.`
+    case "ZERO_RECORDED_SALES": {
+      const recordedSales = formatSmartQuantity(product.salesObservation.recordedSalesQuantity)
+      if (product.salesObservation.recordedSalesQuantity !== null && product.salesObservation.recordedSalesQuantity !== "0" && product.salesObservation.recordedSalesQuantity !== "0.000") {
+        return `${recordedSales} units were recorded, but none fall within the eligible estimate history. Record sales during the eligible history on at least 3 separate days before Basis can estimate how long this stock may last.`
+      }
+      return `No sales were recorded in the last ${windowMonths} completed months, so Basis cannot calculate how quickly this product is selling.`
+    }
     case "FEWER_THAN_THREE_SALE_DATES": {
       const recordedDays = product.salesObservation.distinctSaleDates ?? 0
       const daysNeeded = Math.max(0, 3 - recordedDays)
