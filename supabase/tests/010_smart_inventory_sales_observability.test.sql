@@ -188,8 +188,18 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000911","role":"authenticated"}', true);
 select is(
   public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'sales_observation'->>'context_code',
-  'INSUFFICIENT_HISTORY',
-  'genuine Sales re-enable requires a new complete observation window'
+  'NO_ELIGIBLE_SALES',
+  'genuine Sales re-enable excludes older transactions from estimate eligibility'
+);
+select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'sales_observation'->>'recorded_sales_quantity',
+  '7.000',
+  'older recorded sales remain visible after Sales is re-enabled'
+);
+select is(
+  public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'sales_observation'->>'distinct_sale_dates',
+  '0',
+  'older sale dates do not count toward the new estimate observation period'
 );
 select is(
   public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000911')->'products'->0->'days_of_stock'->>'unavailable_reason',
