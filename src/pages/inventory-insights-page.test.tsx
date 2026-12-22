@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createBusinessValue, testBusiness, testMembership, TestBusinessProvider } from "@/test/auth-test-utils"
 
-const queryMocks = vi.hoisted(() => ({ useSnapshot: vi.fn(), useUpdateRestockDays: vi.fn() }))
+const queryMocks = vi.hoisted(() => ({ useSnapshot: vi.fn(), useUpdateRestockDays: vi.fn(), useUpdateSalesWindow: vi.fn() }))
 vi.mock("@/features/smart-inventory/smart-inventory-queries", () => ({
   SMART_INVENTORY_PAGE_SIZE: 2,
   useSmartInventorySnapshot: queryMocks.useSnapshot,
   useUpdateSmartInventoryRestockDays: queryMocks.useUpdateRestockDays,
+  useUpdateSmartInventorySalesWindow: queryMocks.useUpdateSalesWindow,
 }))
 
 import { InventoryInsightsPage } from "@/pages/inventory-insights-page"
@@ -30,6 +31,7 @@ const snapshot = (products = [product()]) => ({
   timezone: "UTC",
   asOfDate: "2026-09-22",
   restockWarningDays: 7,
+  salesWindowDays: 30,
   window: { startDate: "2026-08-23", endDateExclusive: "2026-09-22", completedBusinessDates: 30 },
   modules: { smartInsightsEnabled: true, salesEnabled: true },
   pagination: { page: 1, pageSize: 2, totalItems: products.length, totalPages: 1 },
@@ -45,6 +47,7 @@ describe("Smart Inventory experience", () => {
     vi.clearAllMocks()
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     queryMocks.useUpdateRestockDays.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false })
+    queryMocks.useUpdateSalesWindow.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false })
   })
 
 
@@ -185,5 +188,30 @@ describe("Smart Inventory experience", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/smart inventory unavailable/i)
     await userEvent.setup().click(screen.getByRole("button", { name: /try again/i }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+})
+
+describe("Smart Inventory configurable sales history", () => {
+  it("lets owners select 60 or 90 completed days", async () => {
+    const user = userEvent.setup()
+    const mutate = vi.fn()
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot(), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    queryMocks.useUpdateSalesWindow.mockReturnValue({ mutate, isPending: false, isError: false, isSuccess: false })
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "60 days" }))
+    expect(mutate).toHaveBeenCalledWith(60)
+    await user.click(screen.getByRole("button", { name: "90 days" }))
+    expect(mutate).toHaveBeenCalledWith(90)
+  })
+
+  it("uses the selected window in the product explanation", () => {
+    const selected = { ...snapshot(), salesWindowDays: 90, window: { startDate: "2026-09-22", endDateExclusive: "2026-12-21", completedBusinessDates: 90 } }
+    const noSales = product({
+      salesObservation: { enabled: true, eligibleDays: 90, completeWindow: true, contextCode: "NO_RECORDED_SALES", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+      daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "ZERO_RECORDED_SALES", estimatedDays: null },
+    })
+    queryMocks.useSnapshot.mockReturnValue({ data: { ...selected, products: [noSales] }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText(/No sales were recorded in the last 90 completed days/)).toBeInTheDocument()
   })
 })
