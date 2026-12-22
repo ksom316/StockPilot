@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, PackageSearch } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StatCard } from "@/components/ui/stat-card"
 import { useBusiness } from "@/features/business/business-context"
 import { formatEstimatedDays, formatSmartDateRange, formatSmartQuantity } from "@/features/smart-inventory/smart-inventory-format"
-import { SMART_INVENTORY_PAGE_SIZE, useSmartInventorySnapshot } from "@/features/smart-inventory/smart-inventory-queries"
+import { SMART_INVENTORY_PAGE_SIZE, useSmartInventorySnapshot, useUpdateSmartInventoryRestockDays } from "@/features/smart-inventory/smart-inventory-queries"
 import type { SmartInventoryProduct, SmartInventoryStockState } from "@/features/smart-inventory/smart-inventory-types"
 
 type PageFilter = "all" | "attention" | "out" | "low" | "history"
@@ -90,8 +90,11 @@ export function InventoryInsightsPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<PageFilter>("all")
+  const [restockDays, setRestockDays] = useState("7")
+  const restockMutation = useUpdateSmartInventoryRestockDays()
   const query = useSmartInventorySnapshot(page, SMART_INVENTORY_PAGE_SIZE)
   const snapshot = query.data
+  useEffect(() => { if (snapshot) setRestockDays(String(snapshot.restockWarningDays)) }, [snapshot?.restockWarningDays])
 
   const visibleProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
