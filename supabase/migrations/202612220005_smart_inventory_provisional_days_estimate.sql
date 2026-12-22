@@ -23,6 +23,7 @@ declare
   v_smart_insights_enabled boolean;
   v_sales_enabled boolean;
   v_sales_observable_from timestamptz;
+  v_sales_observation_start date;
   v_restock_warning_days integer := 7;
   v_sales_window_months integer := 1;
   v_total_items bigint;
@@ -83,6 +84,16 @@ begin
   v_window_start_date := (v_as_of_date - make_interval(months => v_sales_window_months))::date;
   v_window_start := v_window_start_date::timestamp at time zone v_timezone;
   v_window_end := v_as_of_date::timestamp at time zone v_timezone;
+  v_sales_observation_start := case
+    when v_sales_observable_from is null then v_window_start_date
+    when (v_sales_observable_from at time zone v_timezone) =
+      date_trunc('month', v_sales_observable_from at time zone v_timezone)
+    then greatest(v_window_start_date, (v_sales_observable_from at time zone v_timezone)::date)
+    else greatest(
+      v_window_start_date,
+      (date_trunc('month', v_sales_observable_from at time zone v_timezone) + interval '1 month')::date
+    )
+  end;
 
   select count(*)::bigint
   into v_total_items
@@ -110,8 +121,7 @@ begin
     from public.sales as sale
     where v_sales_enabled
       and sale.business_id = p_business_id
-      and sale.sold_at >= v_window_start
-      and (v_sales_observable_from is null or sale.sold_at >= v_sales_observable_from)
+      and sale.sold_at >= v_sales_observation_start::timestamp at time zone v_timezone
       and sale.sold_at < v_window_end
   ),
   sales_by_product as (
