@@ -268,7 +268,7 @@ begin
           when fact.distinct_sale_dates < 3 then 'FEWER_THAN_THREE_SALE_DATES'
           else null
         end,
-        -- Multiplying by v_sales_window_months before division avoids using a rounded daily rate
+        -- The actual calendar-day count avoids assuming every month has 30 days.
         -- as the canonical input. PostgreSQL numeric remains authoritative.
         'estimated_days', case
           when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months
