@@ -166,6 +166,20 @@ select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'sales_observation'->>'average_recorded_quantity_per_day', '0.25000000000000000000', 'daily quantity uses PostgreSQL numeric without float drift');
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'days_of_stock'->>'status', 'ESTIMATE_AVAILABLE', 'three sale dates and full coverage make estimate available');
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'days_of_stock'->>'estimated_days', '40.5000000000000000', 'fractional stock estimate remains exact PostgreSQL numeric text');
+
+select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'restock_warning_days', '7', 'restock warning defaults to seven days per business');
+select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'stock'->>'reorder_attention', 'false', 'sales velocity does not trigger a restock alert outside the default seven-day horizon');
+select is(public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 45), 45, 'owner can configure a 45-day restock horizon');
+select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'restock_warning_days', '45', 'snapshot returns the configured per-business restock horizon');
+select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'stock'->>'reorder_attention', 'true', 'sales velocity triggers restock attention inside the configured horizon');
+select is(public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 30), 30, 'owner can tighten the restock horizon');
+select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'stock'->>'reorder_attention', 'false', 'changing the horizon recalculates restock attention');
+select throws_ok(
+  $ select public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 0) $,
+  '22023', 'Restock warning must be between 1 and 365 days',
+  'restock horizon rejects values below one day'
+);
+
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'inventory_movement_observation'->>'movement_count', '5', 'manual, shrinkage, correction, and Sales movements remain separate factual ledger activity');
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901', 1, 10)->'products'->0->'sales_observation'->>'recorded_sales_quantity', '7.500', 'inventory movements are not double-counted as Sales demand');
 
@@ -191,8 +205,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000902","role":"authenticated"}', true);
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'business_id', '10000000-0000-0000-0000-000000000901', 'manager can use Smart Inventory');
+select is(public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 21), 21, 'manager can change the restock warning');
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000903","role":"authenticated"}', true);
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'business_id', '10000000-0000-0000-0000-000000000901', 'employee can use Smart Inventory');
+select throws_ok(
+  $ select public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 14) $,
+  '42501', 'Owner or manager access is required to change Smart Inventory settings',
+  'employee can view Smart Inventory but cannot change restock settings'
+);
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000904","role":"authenticated"}', true);
 select throws_ok(
   $$ select public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901') $$,

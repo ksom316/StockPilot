@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useBusiness } from "@/features/business/business-context"
-import { fetchSmartInventorySnapshot } from "@/features/smart-inventory/smart-inventory-service"
+import { fetchSmartInventorySnapshot, updateSmartInventoryRestockDays } from "@/features/smart-inventory/smart-inventory-service"
 
 export const SMART_INVENTORY_PAGE_SIZE = 10
 
@@ -22,6 +22,19 @@ export function useSmartInventorySnapshot(page: number, pageSize = SMART_INVENTO
     queryKey: smartInventoryKeys.snapshot(businessId, page, pageSize),
     queryFn: () => fetchSmartInventorySnapshot(businessId, page, pageSize),
     enabled,
+  })
+}
+
+export function useUpdateSmartInventoryRestockDays() {
+  const { business, role } = useBusiness()
+  const queryClient = useQueryClient()
+  const businessId = business?.id ?? ""
+  return useMutation({
+    mutationFn: (days: number) => {
+      if (!businessId || (role !== "owner" && role !== "manager")) throw new Error("Only owners and managers can change this setting.")
+      return updateSmartInventoryRestockDays(businessId, days)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
   })
 }
 

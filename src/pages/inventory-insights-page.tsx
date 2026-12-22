@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, PackageSearch } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StatCard } from "@/components/ui/stat-card"
 import { useBusiness } from "@/features/business/business-context"
 import { formatEstimatedDays, formatSmartDateRange, formatSmartQuantity } from "@/features/smart-inventory/smart-inventory-format"
-import { SMART_INVENTORY_PAGE_SIZE, useSmartInventorySnapshot } from "@/features/smart-inventory/smart-inventory-queries"
+import { SMART_INVENTORY_PAGE_SIZE, useSmartInventorySnapshot, useUpdateSmartInventoryRestockDays } from "@/features/smart-inventory/smart-inventory-queries"
 import type { SmartInventoryProduct, SmartInventoryStockState } from "@/features/smart-inventory/smart-inventory-types"
 
 type PageFilter = "all" | "attention" | "out" | "low" | "history"
@@ -53,8 +53,10 @@ function movementExplanation(product: SmartInventoryProduct) {
   return null
 }
 
-function ProductInsight({ product, windowLabel }: { product: SmartInventoryProduct; windowLabel: string }) {
-  const stockExplanation = product.stock.state === "OUT_OF_STOCK"
+function ProductInsight({ product, windowLabel, restockWarningDays }: { product: SmartInventoryProduct; windowLabel: string; restockWarningDays: number }) {
+  const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"
+    ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within your ${restockWarningDays}-day restock warning window.`
+    : product.stock.state === "OUT_OF_STOCK"
     ? "Current stock is zero."
     : product.stock.state === "LOW_STOCK"
       ? `Current stock is ${formatSmartQuantity(product.stock.currentQuantity)} units, at or below the stock threshold of ${formatSmartQuantity(product.stock.lowStockThreshold)}.`
@@ -68,7 +70,7 @@ function ProductInsight({ product, windowLabel }: { product: SmartInventoryProdu
           <h2 className="truncate font-semibold">{product.productName}</h2>
           <p className="mt-1 text-xs text-muted-foreground">SKU {product.productSku || "Not provided"}</p>
         </div>
-        <StockState state={product.stock.state} />
+        <div className="flex flex-wrap items-center gap-2"><StockState state={product.stock.state} />{product.stock.reorderAttention && product.stock.state === "IN_STOCK" && <Badge className="border-amber-300 bg-amber-50 text-amber-800" variant="outline">Restock soon</Badge>}</div>
       </div>
       <dl className="mt-5 grid gap-4 sm:grid-cols-3">
         <div><dt className="text-xs text-muted-foreground">Current Stock</dt><dd className="mt-1 font-medium">{formatSmartQuantity(product.stock.currentQuantity)} units</dd></div>
@@ -90,8 +92,11 @@ export function InventoryInsightsPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<PageFilter>("all")
+  const [restockDays, setRestockDays] = useState("7")
+  const restockMutation = useUpdateSmartInventoryRestockDays()
   const query = useSmartInventorySnapshot(page, SMART_INVENTORY_PAGE_SIZE)
   const snapshot = query.data
+  useEffect(() => { if (snapshot) setRestockDays(String(snapshot.restockWarningDays)) }, [snapshot?.restockWarningDays])
 
   const visibleProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
@@ -127,6 +132,28 @@ export function InventoryInsightsPage() {
       {snapshot && !query.isError && (
         <>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold">Restock warning</h2>
+                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Basis checks recorded sales across the last 30 completed business days. When reliable sales history shows that current stock may last no longer than this setting, the product is flagged for restocking. Existing low-stock and out-of-stock warnings remain active.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Current setting: {snapshot.restockWarningDays} days · Default: 7 days</p>
+              </div>
+              {(role === "owner" || role === "manager") ? (
+                <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); const value = Number(restockDays); if (Number.isInteger(value) && value >= 1 && value <= 365) restockMutation.mutate(value) }}>
+                  <label className="grid gap-1 text-sm font-medium">Warn when estimated stock reaches
+                    <span className="flex items-center gap-2">
+                      <input aria-label="Restock warning days" className="h-10 w-24 rounded-md border border-border bg-background px-3 text-sm" inputMode="numeric" max={365} min={1} onChange={(event) => setRestockDays(event.target.value)} type="number" value={restockDays} />
+                      <span className="text-sm text-muted-foreground">days</span>
+                    </span>
+                  </label>
+                  <Button disabled={restockMutation.isPending || !/^\d+$/.test(restockDays) || Number(restockDays) < 1 || Number(restockDays) > 365 || Number(restockDays) === snapshot.restockWarningDays} type="submit">{restockMutation.isPending ? "Saving…" : "Save setting"}</Button>
+                </form>
+              ) : <p className="text-sm text-muted-foreground">Only owners and managers can change this setting.</p>}
+            </div>
+            {restockMutation.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn't save this setting. Please try again.</p>}
+            {restockMutation.isSuccess && <p className="mt-3 text-sm text-primary" role="status">Restock warning updated.</p>}
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div><h2 className="font-semibold">Attention on this page</h2><p className="mt-1 text-sm text-muted-foreground">Counts reflect only the currently loaded page, not the full catalog.</p></div>
               <p className="text-sm text-muted-foreground">{snapshot.pagination.totalItems} active {snapshot.pagination.totalItems === 1 ? "product" : "products"} · Page {snapshot.pagination.page} of {Math.max(snapshot.pagination.totalPages, 1)}</p>
@@ -145,7 +172,7 @@ export function InventoryInsightsPage() {
           <p className="text-xs text-muted-foreground">Search and filters apply to this page only because the Smart Inventory data contract does not provide server-side search or filtering.</p>
 
           {visibleProducts.length === 0 && <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center"><PackageSearch aria-hidden="true" className="mx-auto size-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">{pageProducts.length === 0 ? "No active products to analyze." : "No matching products on this page."}</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{pageProducts.length === 0 ? "Add active products to begin reviewing stock facts." : "Adjust the page-scoped search or filter to see another fact on this page."}</p></div>}
-          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} />)}</div>}
+          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} restockWarningDays={snapshot.restockWarningDays} />)}</div>}
 
           {totalPages > 1 && <nav aria-label="Smart Inventory pagination" className="flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-sm"><Button aria-label="Previous Smart Inventory page" disabled={page <= 1 || query.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))} variant="outline"><ChevronLeft aria-hidden="true" className="mr-1 size-4" />Previous</Button><span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span><Button aria-label="Next Smart Inventory page" disabled={page >= totalPages || query.isFetching} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} variant="outline">Next<ChevronRight aria-hidden="true" className="ml-1 size-4" /></Button></nav>}
         </>
