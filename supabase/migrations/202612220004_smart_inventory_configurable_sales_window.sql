@@ -1,15 +1,15 @@
 
 -- Make the Smart Inventory sales and movement observation window configurable.
--- Supported business-wide choices are 30, 60, and 90 completed local business days.
+-- Businesses may select 1 through 12 completed local calendar months.
 -- Existing stock-threshold and estimate safeguards remain in place.
 
 alter table public.smart_inventory_settings
-  add column sales_window_days integer not null default 30
-  check (sales_window_days in (30, 60, 90));
+  add column sales_window_months integer not null default 1
+  check (sales_window_months between 1 and 12);
 
 create function public.set_smart_inventory_sales_window(
   p_business_id uuid,
-  p_sales_window_days integer
+  p_sales_window_months integer
 )
 returns integer
 language plpgsql
@@ -24,8 +24,8 @@ begin
     raise exception 'An authenticated user is required' using errcode = '42501';
   end if;
 
-  if p_sales_window_days is null or p_sales_window_days not in (30, 60, 90) then
-    raise exception 'Sales history period must be 30, 60, or 90 days' using errcode = '22023';
+  if p_sales_window_months is null or p_sales_window_months < 1 or p_sales_window_months > 12 then
+    raise exception 'Sales history period must be between 1 and 12 whole months' using errcode = '22023';
   end if;
 
   v_role := private.active_business_role(p_business_id);
@@ -44,16 +44,16 @@ begin
   end if;
 
   insert into public.smart_inventory_settings (
-    business_id, sales_window_days, updated_at, updated_by
+    business_id, sales_window_months, updated_at, updated_by
   ) values (
-    p_business_id, p_sales_window_days, now(), (select auth.uid())
+    p_business_id, p_sales_window_months, now(), (select auth.uid())
   )
   on conflict (business_id) do update
-  set sales_window_days = excluded.sales_window_days,
+  set sales_window_months = excluded.sales_window_months,
       updated_at = excluded.updated_at,
       updated_by = excluded.updated_by;
 
-  return p_sales_window_days;
+  return p_sales_window_months;
 end;
 $$;
 
@@ -82,7 +82,7 @@ declare
   v_sales_enabled boolean;
   v_sales_observable_from timestamptz;
   v_restock_warning_days integer := 7;
-  v_sales_window_days integer := 30;
+  v_sales_window_months integer := 1;
   v_total_items bigint;
   v_total_pages bigint;
   v_products jsonb;
@@ -126,20 +126,19 @@ begin
   where settings.business_id = p_business_id;
   v_restock_warning_days := coalesce(v_restock_warning_days, 7);
 
-  select settings.sales_window_days into v_sales_window_days
+  select settings.sales_window_months into v_sales_window_months
   from public.smart_inventory_settings as settings
   where settings.business_id = p_business_id;
-  v_sales_window_days := coalesce(v_sales_window_days, 30);
+  v_sales_window_months := coalesce(v_sales_window_months, 1);
 
   if not v_smart_insights_enabled then
     raise exception 'Smart Inventory is not enabled for this business' using errcode = '42501';
   end if;
 
-  -- The window contains the configured number of most recently completed business-local dates.
-  -- Local midnights are converted by PostgreSQL using the validated IANA zone,
-  -- so session/browser timezones cannot shift the boundary (including DST).
-  v_as_of_date := (statement_timestamp() at time zone v_timezone)::date;
-  v_window_start_date := v_as_of_date - v_sales_window_days;
+  -- The window contains whole, completed business-local calendar months.
+  -- The current partial month is excluded; the end boundary is the first day of this month.
+  v_as_of_date := date_trunc('month', statement_timestamp() at time zone v_timezone)::date;
+  v_window_start_date := (v_as_of_date - make_interval(months => v_sales_window_months))::date;
   v_window_start := v_window_start_date::timestamp at time zone v_timezone;
   v_window_end := v_as_of_date::timestamp at time zone v_timezone;
 
@@ -170,7 +169,7 @@ begin
     where v_sales_enabled
       and sale.business_id = p_business_id
       and sale.sold_at >= v_window_start
-      and sale.sold_at < statement_timestamp()
+      and sale.sold_at < v_window_end
   ),
   sales_by_product as (
     select item.product_id,
@@ -202,39 +201,16 @@ begin
       coalesce(sales.distinct_sale_dates, 0)::integer as distinct_sale_dates,
       coalesce(movements.movement_count, 0)::bigint as movement_count,
       coalesce(movements.net_movement_quantity, 0.000::numeric) as net_movement_quantity,
-      greatest(
-        0,
-        least(
-          v_sales_window_days,
-          v_as_of_date - greatest(
-            v_window_start_date,
-            case
-              when (product.created_at at time zone v_timezone)::time = time '00:00:00'
-                then (product.created_at at time zone v_timezone)::date
-              else (product.created_at at time zone v_timezone)::date + 1
-            end
-          )
-        )
-      )::integer as inventory_eligible_days,
-      case when v_sales_enabled then greatest(
-        0,
-        least(
-          v_sales_window_days,
-          v_as_of_date - greatest(
-            v_window_start_date,
-            case
-              when (product.created_at at time zone v_timezone)::time = time '00:00:00'
-                then (product.created_at at time zone v_timezone)::date
-              else (product.created_at at time zone v_timezone)::date + 1
-            end,
-            case
-              when (v_sales_observable_from at time zone v_timezone)::time = time '00:00:00'
-                then (v_sales_observable_from at time zone v_timezone)::date
-              else (v_sales_observable_from at time zone v_timezone)::date + 1
-            end
-          )
-        )
-      )::integer else 0 end as sales_eligible_days
+      greatest(0, least(v_sales_window_months, (
+  (extract(year from v_as_of_date)::integer - extract(year from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end))::integer) * 12
+  + extract(month from v_as_of_date)::integer
+  - extract(month from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end))::integer
+)))::integer as inventory_eligible_months,
+      case when v_sales_enabled then greatest(0, least(v_sales_window_months, (
+  (extract(year from v_as_of_date)::integer - extract(year from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end, case when (v_sales_observable_from at time zone v_timezone) = date_trunc('month', (v_sales_observable_from at time zone v_timezone)) then (v_sales_observable_from at time zone v_timezone)::date else (date_trunc('month', (v_sales_observable_from at time zone v_timezone)) + interval '1 month')::date end))::integer) * 12
+  + extract(month from v_as_of_date)::integer
+  - extract(month from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end, case when (v_sales_observable_from at time zone v_timezone) = date_trunc('month', (v_sales_observable_from at time zone v_timezone)) then (v_sales_observable_from at time zone v_timezone)::date else (date_trunc('month', (v_sales_observable_from at time zone v_timezone)) + interval '1 month')::date end))::integer
+)))::integer else 0 end as sales_eligible_months
     from paged_products as product
     left join sales_by_product as sales on sales.product_id = product.id
     left join movements_by_product as movements on movements.product_id = product.id
@@ -254,59 +230,59 @@ begin
         end,
         'reorder_attention', fact.current_quantity = 0
           or (fact.current_quantity > 0 and fact.current_quantity <= fact.low_stock_threshold)
-          or (v_sales_enabled and fact.sales_eligible_days = v_sales_window_days
+          or (v_sales_enabled and fact.sales_eligible_months = v_sales_window_months
             and fact.distinct_sale_dates >= 3 and fact.estimate_sales_quantity > 0
             and fact.current_quantity > 0
-            and ((fact.current_quantity * v_sales_window_days::numeric) / fact.estimate_sales_quantity) <= v_restock_warning_days)
+            and ((fact.current_quantity * (v_as_of_date - v_window_start_date)::numeric) / fact.estimate_sales_quantity) <= v_restock_warning_days)
       ),
       'sales_observation', jsonb_build_object(
         'enabled', v_sales_enabled,
-        'eligible_days', fact.sales_eligible_days,
-        'complete_window', v_sales_enabled and fact.sales_eligible_days = v_sales_window_days,
+        'eligible_months', fact.sales_eligible_months,
+        'complete_window', v_sales_enabled and fact.sales_eligible_months = v_sales_window_months,
         'context_code', case
           when not v_sales_enabled then 'SALES_DISABLED'
-          when fact.sales_eligible_days < v_sales_window_days then 'INSUFFICIENT_HISTORY'
+          when fact.sales_eligible_months < v_sales_window_months then 'INSUFFICIENT_HISTORY'
           when fact.recorded_sales_quantity = 0 then 'NO_RECORDED_SALES'
           else 'RECORDED_SALES_OBSERVED'
         end,
         'recorded_sales_quantity', case when v_sales_enabled then fact.recorded_sales_quantity::text else null end,
         'distinct_sale_dates', case when v_sales_enabled then fact.distinct_sale_dates else null end,
         'average_recorded_quantity_per_day', case
-          when v_sales_enabled and fact.sales_eligible_days = v_sales_window_days and fact.estimate_sales_quantity > 0
-            then (fact.estimate_sales_quantity / v_sales_window_days::numeric)::text
+          when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months and fact.estimate_sales_quantity > 0
+            then (fact.estimate_sales_quantity / (v_as_of_date - v_window_start_date)::numeric)::text
           else null
         end
       ),
       'days_of_stock', jsonb_build_object(
         'status', case
-          when v_sales_enabled and fact.sales_eligible_days = v_sales_window_days
+          when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months
             and fact.distinct_sale_dates >= 3 and fact.estimate_sales_quantity > 0
             and fact.current_quantity > 0 then 'ESTIMATE_AVAILABLE'
           else 'DAYS_ESTIMATE_UNAVAILABLE'
         end,
         'unavailable_reason', case
           when not v_sales_enabled then 'SALES_DISABLED'
-          when fact.sales_eligible_days < v_sales_window_days then 'INSUFFICIENT_HISTORY'
+          when fact.sales_eligible_months < v_sales_window_months then 'INSUFFICIENT_HISTORY'
           when fact.current_quantity = 0 then 'OUT_OF_STOCK'
           when fact.estimate_sales_quantity = 0 then 'ZERO_RECORDED_SALES'
           when fact.distinct_sale_dates < 3 then 'FEWER_THAN_THREE_SALE_DATES'
           else null
         end,
-        -- Multiplying by v_sales_window_days before division avoids using a rounded daily rate
+        -- Multiplying by v_sales_window_months before division avoids using a rounded daily rate
         -- as the canonical input. PostgreSQL numeric remains authoritative.
         'estimated_days', case
-          when v_sales_enabled and fact.sales_eligible_days = v_sales_window_days
+          when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months
             and fact.distinct_sale_dates >= 3 and fact.estimate_sales_quantity > 0
             and fact.current_quantity > 0
-            then ((fact.current_quantity * v_sales_window_days::numeric) / fact.estimate_sales_quantity)::text
+            then ((fact.current_quantity * (v_as_of_date - v_window_start_date)::numeric) / fact.estimate_sales_quantity)::text
           else null
         end
       ),
       'inventory_movement_observation', jsonb_build_object(
-        'eligible_days', fact.inventory_eligible_days,
-        'complete_window', fact.inventory_eligible_days = v_sales_window_days,
+        'eligible_months', fact.inventory_eligible_months,
+        'complete_window', fact.inventory_eligible_months = v_sales_window_months,
         'context_code', case
-          when fact.inventory_eligible_days < v_sales_window_days then 'INSUFFICIENT_HISTORY'
+          when fact.inventory_eligible_months < v_sales_window_months then 'INSUFFICIENT_HISTORY'
           when fact.movement_count > 0 then 'RECORDED_INVENTORY_MOVEMENTS_OBSERVED'
           when fact.current_quantity > 0 then 'NO_RECORDED_INVENTORY_MOVEMENTS'
           else 'NO_MOVEMENT_ATTENTION_UNAVAILABLE'
@@ -326,10 +302,10 @@ begin
     'window', jsonb_build_object(
       'start_date', v_window_start_date,
       'end_date_exclusive', v_as_of_date,
-      'completed_business_dates', v_sales_window_days
+      'completed_business_months', v_sales_window_months
     ),
     'restock_warning_days', v_restock_warning_days,
-    'sales_window_days', v_sales_window_days,
+    'sales_window_months', v_sales_window_months,
     'modules', jsonb_build_object(
       'smart_insights_enabled', true,
       'sales_enabled', v_sales_enabled
@@ -351,4 +327,4 @@ grant execute on function public.get_smart_inventory_snapshot(uuid, integer, int
   to authenticated;
 
 comment on function public.get_smart_inventory_snapshot(uuid, integer, integer) is
-  'Paginated deterministic Smart Inventory facts for active products. Uses current stock plus a configurable completed-business-date observation window; exact numerics are decimal strings. Requires active owner/manager/employee membership and enabled Smart Insights.';
+  'Paginated deterministic Smart Inventory facts for active products. Uses current stock plus a configurable completed-calendar-month observation window; exact numerics are decimal strings. Requires active owner/manager/employee membership and enabled Smart Insights.';
