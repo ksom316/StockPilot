@@ -65,7 +65,7 @@ export function AnalystPage() {
   }
 
   return <section className="space-y-6">
-    <PageHeader description="Get grounded answers based on recorded StockPilot business data. AI Analyst is a single-turn summary tool, not an accounting system or recommendation engine." eyebrow="AI Analyst" title="Ask about your business" />
+    <PageHeader description="Get grounded answers based on recorded Basis business data. AI Analyst is a single-turn summary tool, not an accounting system or recommendation engine." eyebrow="AI Analyst" title="Ask about your business" />
 
     {isGloballyDisabled && <section aria-labelledby="analyst-paused-title" className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5" role="status"><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300">Ⅱ</span><div><h2 className="font-semibold" id="analyst-paused-title">AI Analyst is temporarily paused</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">The Basis team has temporarily switched off AI Analyst. Your workspace, inventory, sales, and other business data are not affected. You can continue using the rest of Basis while this feature is paused.</p></div></div></section>}
 
