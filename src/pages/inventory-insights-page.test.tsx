@@ -44,6 +44,19 @@ describe("Smart Inventory experience", () => {
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })\n    queryMocks.useUpdateRestockDays.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false })
   })
 
+
+  it("lets owners configure the sales-based restock warning window", async () => {
+    const user = userEvent.setup()
+    const mutate = vi.fn()
+    queryMocks.useUpdateRestockDays.mockReturnValue({ mutate, isPending: false, isError: false, isSuccess: false })
+    renderPage()
+    expect(screen.getByText(/Current setting: 7 days/)).toBeInTheDocument()
+    await user.clear(screen.getByRole("spinbutton", { name: "Restock warning days" }))
+    await user.type(screen.getByRole("spinbutton", { name: "Restock warning days" }), "14")
+    await user.click(screen.getByRole("button", { name: "Save setting" }))
+    expect(mutate).toHaveBeenCalledWith(14)
+  })
+
   it("shows factual stock, Recorded Sales, estimate, and explanation text", () => {
     renderPage()
     expect(screen.getByRole("heading", { name: "Smart Inventory" })).toBeInTheDocument()
