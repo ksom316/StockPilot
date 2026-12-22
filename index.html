@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       try {
-        const savedTheme = localStorage.getItem("stockpilot-theme")
+        const savedTheme = localStorage.getItem("basis-theme") ?? localStorage.getItem("stockpilot-theme")
         if (savedTheme === "dark") {
           document.documentElement.classList.add("dark")
           document.documentElement.style.colorScheme = "dark"
         }
       } catch {}
     </script>
-    <meta name="description" content="StockPilot inventory and business intelligence platform" />
-    <link rel="icon" type="image/png" href="/stockpilot-icon.png" />
-    <title>StockPilot</title>
+    <meta name="description" content="Basis — inventory-first business management" />
+    <link rel="icon" type="image/svg+xml" href="/basis-mark.svg" />
+    <title>Basis</title>
   </head>
   <body>
     <div id="root"></div>
