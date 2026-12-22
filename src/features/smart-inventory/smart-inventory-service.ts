@@ -15,7 +15,7 @@ export class SmartInventoryDataError extends Error {
 }
 
 const stockStates = new Set<SmartInventoryStockState>(["OUT_OF_STOCK", "LOW_STOCK", "IN_STOCK"])
-const salesContexts = new Set<SmartInventorySalesContext>(["RECORDED_SALES_OBSERVED", "NO_RECORDED_SALES", "INSUFFICIENT_HISTORY", "SALES_DISABLED"])
+const salesContexts = new Set<SmartInventorySalesContext>(["RECORDED_SALES_OBSERVED", "NO_RECORDED_SALES", "NO_ELIGIBLE_SALES", "INSUFFICIENT_HISTORY", "SALES_DISABLED"])
 const daysReasons = new Set<SmartInventoryDaysUnavailableReason>(["SALES_DISABLED", "INSUFFICIENT_HISTORY", "OUT_OF_STOCK", "ZERO_RECORDED_SALES", "FEWER_THAN_THREE_SALE_DATES"])
 const movementContexts = new Set<SmartInventoryMovementContext>(["NO_RECORDED_INVENTORY_MOVEMENTS", "RECORDED_INVENTORY_MOVEMENTS_OBSERVED", "NO_MOVEMENT_ATTENTION_UNAVAILABLE", "INSUFFICIENT_HISTORY"])
 
