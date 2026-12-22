@@ -15,9 +15,9 @@ export class SmartInventoryDataError extends Error {
 }
 
 const stockStates = new Set<SmartInventoryStockState>(["OUT_OF_STOCK", "LOW_STOCK", "IN_STOCK"])
-const salesContexts = new Set<SmartInventorySalesContext>(["RECORDED_SALES_OBSERVED", "NO_RECORDED_SALES_30D", "INSUFFICIENT_HISTORY", "SALES_DISABLED"])
+const salesContexts = new Set<SmartInventorySalesContext>(["RECORDED_SALES_OBSERVED", "NO_RECORDED_SALES", "INSUFFICIENT_HISTORY", "SALES_DISABLED"])
 const daysReasons = new Set<SmartInventoryDaysUnavailableReason>(["SALES_DISABLED", "INSUFFICIENT_HISTORY", "OUT_OF_STOCK", "ZERO_RECORDED_SALES", "FEWER_THAN_THREE_SALE_DATES"])
-const movementContexts = new Set<SmartInventoryMovementContext>(["NO_RECORDED_INVENTORY_MOVEMENTS_30D", "RECORDED_INVENTORY_MOVEMENTS_OBSERVED", "NO_MOVEMENT_ATTENTION_UNAVAILABLE", "INSUFFICIENT_HISTORY"])
+const movementContexts = new Set<SmartInventoryMovementContext>(["NO_RECORDED_INVENTORY_MOVEMENTS", "RECORDED_INVENTORY_MOVEMENTS_OBSERVED", "NO_MOVEMENT_ATTENTION_UNAVAILABLE", "INSUFFICIENT_HISTORY"])
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new SmartInventoryDataError(`Smart Inventory returned an invalid ${label}.`)
@@ -85,9 +85,11 @@ function parseSnapshot(value: unknown): SmartInventorySnapshot {
   const pagination = requireRecord(record.pagination, "pagination")
   if (!Array.isArray(record.products)) throw new SmartInventoryDataError("Smart Inventory returned an invalid product list.")
   const restockWarningDays = requireInteger(record, "restock_warning_days")
+  const salesWindowDays = requireInteger(record, "sales_window_days")
+  if (salesWindowDays !== 30 && salesWindowDays !== 60 && salesWindowDays !== 90) throw new SmartInventoryDataError("Smart Inventory returned an invalid sales history period.")
   if (restockWarningDays < 1 || restockWarningDays > 365) throw new SmartInventoryDataError("Smart Inventory returned an invalid restock warning.")
   return {
-    businessId: requireString(record, "business_id"), timezone: requireString(record, "timezone"), asOfDate: requireString(record, "as_of_date"), restockWarningDays,
+    businessId: requireString(record, "business_id"), timezone: requireString(record, "timezone"), asOfDate: requireString(record, "as_of_date"), restockWarningDays, salesWindowDays: salesWindowDays as 30 | 60 | 90,
     window: { startDate: requireString(window, "start_date"), endDateExclusive: requireString(window, "end_date_exclusive"), completedBusinessDates: requireInteger(window, "completed_business_dates") },
     modules: { smartInsightsEnabled: requireBoolean(modules, "smart_insights_enabled"), salesEnabled: requireBoolean(modules, "sales_enabled") },
     pagination: { page: requireInteger(pagination, "page"), pageSize: requireInteger(pagination, "page_size"), totalItems: requireInteger(pagination, "total_items"), totalPages: requireInteger(pagination, "total_pages") },
@@ -107,5 +109,13 @@ export async function updateSmartInventoryRestockDays(businessId: string, days: 
   const { data, error } = await supabase.rpc("set_smart_inventory_restock_days", { p_business_id: businessId, p_restock_warning_days: days })
   if (error) throw new SmartInventoryDataError("We couldn't save the restock warning. Please try again.", error.code)
   if (typeof data !== "number" || !Number.isInteger(data) || data < 1 || data > 365) throw new SmartInventoryDataError("Basis returned an invalid restock warning.")
+  return data
+}
+
+export async function updateSmartInventorySalesWindow(businessId: string, days: 30 | 60 | 90): Promise<number> {
+  if (!supabase) throw new SmartInventoryDataError("Smart Inventory is not configured.")
+  const { data, error } = await supabase.rpc("set_smart_inventory_sales_window", { p_business_id: businessId, p_sales_window_days: days })
+  if (error) throw new SmartInventoryDataError("We couldn't save the sales history period. Please try again.", error.code)
+  if (data !== 30 && data !== 60 && data !== 90) throw new SmartInventoryDataError("Basis returned an invalid sales history period.")
   return data
 }
