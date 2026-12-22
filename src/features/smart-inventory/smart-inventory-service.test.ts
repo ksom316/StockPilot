@@ -35,6 +35,31 @@ describe("Smart Inventory service", () => {
     expect(result.products[0].daysOfStock.estimatedDays).toBe("9.876543210987654321")
   })
 
+  it("accepts provisional estimates and preserves their basis metadata", async () => {
+    const provisionalSnapshot = {
+      ...snapshot,
+      products: [{
+        ...snapshot.products[0],
+        days_of_stock: {
+          status: "PROVISIONAL_ESTIMATE",
+          unavailable_reason: null,
+          estimated_days: "5",
+          estimate_basis: "RECORDED_SALES_FALLBACK",
+          basis_sale_dates: 1,
+        },
+      }],
+    }
+    serviceMocks.rpc.mockResolvedValue({ data: provisionalSnapshot, error: null })
+    const result = await fetchSmartInventorySnapshot("business-1", 1, 10)
+    expect(result.products[0].daysOfStock).toEqual({
+      status: "PROVISIONAL_ESTIMATE",
+      unavailableReason: null,
+      estimatedDays: "5",
+      estimateBasis: "RECORDED_SALES_FALLBACK",
+      basisSaleDates: 1,
+    })
+  })
+
   it("rejects malformed contract values instead of guessing", async () => {
     serviceMocks.rpc.mockResolvedValue({ data: { ...snapshot, products: [{ ...snapshot.products[0], stock: { ...snapshot.products[0].stock, current_quantity: 4 } }] }, error: null })
     await expect(fetchSmartInventorySnapshot("business-1", 1, 10)).rejects.toBeInstanceOf(SmartInventoryDataError)
