@@ -103,6 +103,20 @@ describe("Smart Inventory experience", () => {
     expect(screen.getByText(/Movement history covers 2 of 6 months; this does not prevent a sales-based estimate/i)).toBeInTheDocument()
   })
 
+  it("shows a provisional estimate from a single recorded sale day", () => {
+    const provisional = product({
+      stock: { currentQuantity: "10.000", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false },
+      salesObservation: { enabled: true, eligibleMonths: 0, completeWindow: false, contextCode: "NO_ELIGIBLE_SALES", recordedSalesQuantity: "2.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+      daysOfStock: { status: "PROVISIONAL_ESTIMATE", unavailableReason: null, estimatedDays: "5.000", estimateBasis: "RECORDED_SALES_FALLBACK", basisSaleDates: 1 },
+    })
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot([provisional]), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText("5.0 days")).toBeInTheDocument()
+    expect(screen.getByText("Provisional estimate")).toBeInTheDocument()
+    expect(screen.getByText(/Provisional estimate: 5.0 days based on the available sales across 1 sale day/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 units were recorded, but none fall within the eligible estimate history/i)).toBeInTheDocument()
+  })
+
   it("does not claim there were no sales when recorded sales fall outside estimate history", () => {
     const outsideEligibleHistory = product({
       stock: { currentQuantity: "10.000", lowStockThreshold: "2.000", state: "IN_STOCK", reorderAttention: false },
