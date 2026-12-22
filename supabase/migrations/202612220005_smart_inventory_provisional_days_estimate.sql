@@ -111,6 +111,7 @@ begin
     where v_sales_enabled
       and sale.business_id = p_business_id
       and sale.sold_at >= v_window_start
+      and (v_sales_observable_from is null or sale.sold_at >= v_sales_observable_from)
       and sale.sold_at < v_window_end
   ),
   sales_by_product as (
