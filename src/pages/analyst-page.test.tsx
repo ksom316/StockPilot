@@ -27,6 +27,22 @@ function AnalystWorkspace({ id }: { id: string }) {
 describe("AnalystPage", () => {
   beforeEach(() => mocks.askAnalyst.mockReset())
 
+  it("shows a clear paused state and disables AI requests when the platform kill switch is active", async () => {
+    const user = userEvent.setup()
+    mocks.askAnalyst.mockRejectedValue(new (await import("@/features/analyst/analyst-types")).AnalystDataError(
+      "AI Analyst is temporarily turned off by the Basis team. Your business data is safe. Please try again later.",
+      "AI_ANALYST_DISABLED",
+      503,
+    ))
+    renderPage()
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "How were sales?")
+    await user.click(screen.getByRole("button", { name: /ask analyst/i }))
+    expect(await screen.findByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
+    expect(screen.getByText(/your workspace, inventory, sales, and other business data are not affected/i)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /ask analyst/i })).toBeDisabled()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("shows the initial state and starter questions only for enabled modules", () => {
     renderPage(["sales"])
     expect(screen.getByRole("heading", { name: /ask about your business/i })).toBeInTheDocument()
