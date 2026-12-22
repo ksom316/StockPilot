@@ -64,8 +64,10 @@ function parseProduct(value: unknown): SmartInventoryProduct {
   const daysReason = days.unavailable_reason
   if (!stockStates.has(state as SmartInventoryStockState)) throw new SmartInventoryDataError("Smart Inventory returned an invalid stock state.")
   if (!salesContexts.has(salesContext as SmartInventorySalesContext)) throw new SmartInventoryDataError("Smart Inventory returned an invalid Sales context.")
-  if (daysStatus !== "ESTIMATE_AVAILABLE" && daysStatus !== "DAYS_ESTIMATE_UNAVAILABLE") throw new SmartInventoryDataError("Smart Inventory returned an invalid days estimate status.")
+  if (daysStatus !== "ESTIMATE_AVAILABLE" && daysStatus !== "PROVISIONAL_ESTIMATE" && daysStatus !== "DAYS_ESTIMATE_UNAVAILABLE") throw new SmartInventoryDataError("Smart Inventory returned an invalid days estimate status.")
   if (daysReason !== null && (typeof daysReason !== "string" || !daysReasons.has(daysReason as SmartInventoryDaysUnavailableReason))) throw new SmartInventoryDataError("Smart Inventory returned an invalid days estimate reason.")
+  const estimateBasis = days.estimate_basis
+  if (estimateBasis !== null && estimateBasis !== "ELIGIBLE_HISTORY" && estimateBasis !== "RECORDED_SALES_FALLBACK") throw new SmartInventoryDataError("Smart Inventory returned an invalid estimate basis.")
   if (!movementContexts.has(movementContext as SmartInventoryMovementContext)) throw new SmartInventoryDataError("Smart Inventory returned an invalid movement context.")
   return {
     productId: requireString(record, "product_id"),
@@ -73,7 +75,7 @@ function parseProduct(value: unknown): SmartInventoryProduct {
     productSku: requireString(record, "product_sku"),
     stock: { currentQuantity: requireString(stock, "current_quantity"), lowStockThreshold: requireString(stock, "low_stock_threshold"), state: state as SmartInventoryStockState, reorderAttention: requireBoolean(stock, "reorder_attention") },
     salesObservation: { enabled: requireBoolean(sales, "enabled"), eligibleMonths: requireInteger(sales, "eligible_months"), completeWindow: requireBoolean(sales, "complete_window"), contextCode: salesContext as SmartInventorySalesContext, recordedSalesQuantity: nullableString(sales, "recorded_sales_quantity"), distinctSaleDates: nullableInteger(sales, "distinct_sale_dates"), averageRecordedQuantityPerDay: nullableString(sales, "average_recorded_quantity_per_day") },
-    daysOfStock: { status: daysStatus as SmartInventoryProduct["daysOfStock"]["status"], unavailableReason: daysReason as SmartInventoryDaysUnavailableReason | null, estimatedDays: nullableString(days, "estimated_days") },
+    daysOfStock: { status: daysStatus as SmartInventoryProduct["daysOfStock"]["status"], unavailableReason: daysReason as SmartInventoryDaysUnavailableReason | null, estimatedDays: nullableString(days, "estimated_days"), estimateBasis: estimateBasis as SmartInventoryProduct["daysOfStock"]["estimateBasis"], basisSaleDates: nullableInteger(days, "basis_sale_dates") },
     inventoryMovementObservation: { eligibleMonths: requireInteger(movements, "eligible_months"), completeWindow: requireBoolean(movements, "complete_window"), contextCode: movementContext as SmartInventoryMovementContext, movementCount: requireInteger(movements, "movement_count"), netMovementQuantity: requireString(movements, "net_movement_quantity") },
   }
 }
