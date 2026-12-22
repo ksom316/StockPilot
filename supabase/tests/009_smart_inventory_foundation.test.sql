@@ -205,8 +205,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000902","role":"authenticated"}', true);
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'business_id', '10000000-0000-0000-0000-000000000901', 'manager can use Smart Inventory');
+select is(public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 21), 21, 'manager can change the restock warning');
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000903","role":"authenticated"}', true);
 select is(public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901')->>'business_id', '10000000-0000-0000-0000-000000000901', 'employee can use Smart Inventory');
+select throws_ok(
+  $ select public.set_smart_inventory_restock_days('10000000-0000-0000-0000-000000000901', 14) $,
+  '42501', 'Owner or manager access is required to change Smart Inventory settings',
+  'employee can view Smart Inventory but cannot change restock settings'
+);
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000904","role":"authenticated"}', true);
 select throws_ok(
   $$ select public.get_smart_inventory_snapshot('10000000-0000-0000-0000-000000000901') $$,
