@@ -83,7 +83,7 @@ describe("Smart Inventory experience", () => {
     expect(screen.getAllByText("Out of Stock").length).toBeGreaterThan(0)
     expect(screen.getAllByText("In Stock").length).toBeGreaterThan(0)
     expect(screen.getByText(/No Recorded Sales during the last 1 month/i)).toBeInTheDocument()
-    expect(screen.getByText("1.25 units recorded across 1 separate Sales dates so far.")).toBeInTheDocument()
+    expect(screen.getByText("No eligible sales history is available yet for the selected 1 month period.")).toBeInTheDocument()
     expect(screen.queryByText(/Slow|Poor Seller|Low Demand/i)).not.toBeInTheDocument()
   })
 
@@ -98,6 +98,7 @@ describe("Smart Inventory experience", () => {
     queryMocks.useSnapshot.mockReturnValue({ data: selected, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
     expect(screen.getByText("300.0 days")).toBeInTheDocument()
+    expect(screen.getByText(/2 units recorded across 4 Sales dates in 2 of 6 selected months/i)).toBeInTheDocument()
     expect(screen.getByText(/Early estimate: 300.0 days based on 2 of 6 months of sales/i)).toBeInTheDocument()
     expect(screen.getByText(/Movement history covers 2 of 6 months; this does not prevent a sales-based estimate/i)).toBeInTheDocument()
   })
