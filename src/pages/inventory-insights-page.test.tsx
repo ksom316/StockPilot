@@ -84,6 +84,38 @@ describe("Smart Inventory experience", () => {
     expect(screen.queryByText(/Slow|Poor Seller|Low Demand/i)).not.toBeInTheDocument()
   })
 
+  it("explains exactly how many additional sales days are needed for a stock-days estimate", () => {
+    const fewerDays = product({
+      salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "RECORDED_SALES_OBSERVED", recordedSalesQuantity: "2.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: null },
+      daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "FEWER_THAN_THREE_SALE_DATES", estimatedDays: null },
+    })
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot([fewerDays]), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText("Sales have been recorded on 1 of the 3 different days needed. Record sales on 2 more days to unlock this estimate.")).toBeInTheDocument()
+    expect(screen.getByText("Unavailable")).toBeInTheDocument()
+  })
+
+  it("explains incomplete history and products with no recent sales", () => {
+    const products = [
+      product({
+        productId: "product-incomplete",
+        productName: "New Product",
+        salesObservation: { enabled: true, eligibleDays: 12, completeWindow: false, contextCode: "INSUFFICIENT_HISTORY", recordedSalesQuantity: "1.000", distinctSaleDates: 1, averageRecordedQuantityPerDay: null },
+        daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "INSUFFICIENT_HISTORY", estimatedDays: null },
+      }),
+      product({
+        productId: "product-no-sales",
+        productName: "No Sales Product",
+        salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_SALES_30D", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+        daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "ZERO_RECORDED_SALES", estimatedDays: null },
+      }),
+    ]
+    queryMocks.useSnapshot.mockReturnValue({ data: snapshot(products), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText(/only 12 of the 30 completed days needed/i)).toBeInTheDocument()
+    expect(screen.getByText(/no sales were recorded in the last 30 completed days/i)).toBeInTheDocument()
+  })
+
   it("keeps Sales-disabled businesses useful without Sales claims", () => {
     const salesDisabled = product({
       salesObservation: { enabled: false, eligibleDays: 0, completeWindow: false, contextCode: "SALES_DISABLED", recordedSalesQuantity: null, distinctSaleDates: null, averageRecordedQuantityPerDay: null },
