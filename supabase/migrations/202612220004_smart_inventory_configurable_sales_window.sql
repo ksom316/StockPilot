@@ -194,26 +194,100 @@ begin
       and movement.created_at < v_window_end
     group by movement.product_id
   ),
+  product_dates as (
+    select product.*,
+      product.created_at at time zone v_timezone as product_local_created_at
+    from paged_products as product
+  ),
+  product_eligibility as (
+    select product_dates.*,
+      case
+        when product_local_created_at =
+          date_trunc('month', product_local_created_at)
+        then product_local_created_at::date
+        else (
+          date_trunc('month', product_local_created_at)
+          + interval '1 month'
+        )::date
+      end as product_observable_start
+    from product_dates
+  ),
+  sales_eligibility as (
+    select product_eligibility.*,
+      case
+        when v_sales_observable_from is null then null
+        when (v_sales_observable_from at time zone v_timezone) =
+          date_trunc(
+            'month',
+            v_sales_observable_from at time zone v_timezone
+          )
+        then (v_sales_observable_from at time zone v_timezone)::date
+        else (
+          date_trunc(
+            'month',
+            v_sales_observable_from at time zone v_timezone
+          ) + interval '1 month'
+        )::date
+      end as sales_module_observable_start
+    from product_eligibility
+  ),
+  eligible_starts as (
+    select sales_eligibility.*,
+      greatest(
+        v_window_start_date,
+        product_observable_start
+      ) as inventory_observable_start,
+      case
+        when v_sales_enabled
+          and sales_module_observable_start is not null
+        then greatest(
+          v_window_start_date,
+          product_observable_start,
+          sales_module_observable_start
+        )
+        else null
+      end as sales_observable_start
+    from sales_eligibility
+  ),
   facts as (
     select product.*,
-      coalesce(sales.recorded_sales_quantity, 0.000::numeric) as recorded_sales_quantity,
-      coalesce(sales.estimate_sales_quantity, 0.000::numeric) as estimate_sales_quantity,
-      coalesce(sales.distinct_sale_dates, 0)::integer as distinct_sale_dates,
-      coalesce(movements.movement_count, 0)::bigint as movement_count,
-      coalesce(movements.net_movement_quantity, 0.000::numeric) as net_movement_quantity,
-      greatest(0, least(v_sales_window_months, (
-  (extract(year from v_as_of_date)::integer - extract(year from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end))::integer) * 12
-  + extract(month from v_as_of_date)::integer
-  - extract(month from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end))::integer
-)))::integer as inventory_eligible_months,
-      case when v_sales_enabled then greatest(0, least(v_sales_window_months, (
-  (extract(year from v_as_of_date)::integer - extract(year from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end, case when (v_sales_observable_from at time zone v_timezone) = date_trunc('month', (v_sales_observable_from at time zone v_timezone)) then (v_sales_observable_from at time zone v_timezone)::date else (date_trunc('month', (v_sales_observable_from at time zone v_timezone)) + interval '1 month')::date end))::integer) * 12
-  + extract(month from v_as_of_date)::integer
-  - extract(month from greatest(v_window_start_date, case when (product.created_at at time zone v_timezone) = date_trunc('month', (product.created_at at time zone v_timezone)) then (product.created_at at time zone v_timezone)::date else (date_trunc('month', (product.created_at at time zone v_timezone)) + interval '1 month')::date end, case when (v_sales_observable_from at time zone v_timezone) = date_trunc('month', (v_sales_observable_from at time zone v_timezone)) then (v_sales_observable_from at time zone v_timezone)::date else (date_trunc('month', (v_sales_observable_from at time zone v_timezone)) + interval '1 month')::date end))::integer
-)))::integer else 0 end as sales_eligible_months
-    from paged_products as product
-    left join sales_by_product as sales on sales.product_id = product.id
-    left join movements_by_product as movements on movements.product_id = product.id
+      coalesce(sales.recorded_sales_quantity, 0.000::numeric)
+        as recorded_sales_quantity,
+      coalesce(sales.estimate_sales_quantity, 0.000::numeric)
+        as estimate_sales_quantity,
+      coalesce(sales.distinct_sale_dates, 0)::integer
+        as distinct_sale_dates,
+      coalesce(movements.movement_count, 0)::bigint
+        as movement_count,
+      coalesce(movements.net_movement_quantity, 0.000::numeric)
+        as net_movement_quantity,
+      greatest(0, least(
+        v_sales_window_months,
+        (
+          (extract(year from v_as_of_date)::integer
+            - extract(year from inventory_observable_start)::integer) * 12
+          + extract(month from v_as_of_date)::integer
+          - extract(month from inventory_observable_start)::integer
+        )
+      ))::integer as inventory_eligible_months,
+      case
+        when v_sales_enabled and sales_observable_start is not null
+        then greatest(0, least(
+          v_sales_window_months,
+          (
+            (extract(year from v_as_of_date)::integer
+              - extract(year from sales_observable_start)::integer) * 12
+            + extract(month from v_as_of_date)::integer
+            - extract(month from sales_observable_start)::integer
+          )
+        ))::integer
+        else 0
+      end as sales_eligible_months
+    from eligible_starts as product
+    left join sales_by_product as sales
+      on sales.product_id = product.id
+    left join movements_by_product as movements
+      on movements.product_id = product.id
   )
   select coalesce(jsonb_agg(
     jsonb_build_object(
