@@ -27,21 +27,21 @@ function StockState({ state }: { state: SmartInventoryStockState }) {
   return <Badge className={classes} variant="outline">{stockLabels[state]}</Badge>
 }
 
-function salesExplanation(product: SmartInventoryProduct, windowLabel: string, windowDays: number) {
+function salesExplanation(product: SmartInventoryProduct, windowLabel: string, windowMonths: number) {
   const observation = product.salesObservation
   if (observation.contextCode === "SALES_DISABLED") return "Sales-based insights require recorded Sales history."
-  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowDays}-day Sales estimate (${observation.eligibleDays} of ${windowDays} eligible days).`
-  if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${windowDays} completed days (${windowLabel}).`
-  return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${windowDays} completed days.`
+  if (observation.contextCode === "INSUFFICIENT_HISTORY") return `Not enough complete history yet for a ${windowMonths}-day Sales estimate (${observation.eligibleMonths} of ${windowMonths} eligible months).`
+  if (observation.contextCode === "NO_RECORDED_SALES") return `No Recorded Sales during the last ${windowMonths} completed months (${windowLabel}).`
+  return `${formatSmartQuantity(observation.recordedSalesQuantity)} units recorded in Sales across ${observation.distinctSaleDates ?? 0} Sales dates during the last ${windowMonths} completed months.`
 }
 
-function estimateExplanation(product: SmartInventoryProduct, windowDays: number) {
-  if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") return `Based on Recorded Sales across the last ${windowDays} completed days: ${formatEstimatedDays(product.daysOfStock.estimatedDays)}.`
+function estimateExplanation(product: SmartInventoryProduct, windowMonths: number) {
+  if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") return `Based on Recorded Sales across the last ${windowMonths} completed months: ${formatEstimatedDays(product.daysOfStock.estimatedDays)}.`
   switch (product.daysOfStock.unavailableReason) {
     case "SALES_DISABLED": return "Turn on the Sales module and record sales to get a stock-days estimate."
-    case "INSUFFICIENT_HISTORY": return `Basis has only ${product.salesObservation.eligibleDays} of the ${windowDays} completed days needed. More history is needed before this estimate can be trusted.`
+    case "INSUFFICIENT_HISTORY": return `Basis has only ${product.salesObservation.eligibleMonths} of the ${windowMonths} completed months needed. More history is needed before this estimate can be trusted.`
     case "OUT_OF_STOCK": return "There is no stock left to estimate. Restock this product to see how many days your stock may last."
-    case "ZERO_RECORDED_SALES": return `No sales were recorded in the last ${windowDays} completed days, so Basis cannot calculate how quickly this product is selling.`
+    case "ZERO_RECORDED_SALES": return `No sales were recorded in the last ${windowMonths} completed months, so Basis cannot calculate how quickly this product is selling.`
     case "FEWER_THAN_THREE_SALE_DATES": {
       const recordedDays = product.salesObservation.distinctSaleDates ?? 0
       const daysNeeded = Math.max(0, 3 - recordedDays)
@@ -51,13 +51,13 @@ function estimateExplanation(product: SmartInventoryProduct, windowDays: number)
   }
 }
 
-function movementExplanation(product: SmartInventoryProduct, windowDays: number) {
-  if (product.inventoryMovementObservation.contextCode === "NO_RECORDED_INVENTORY_MOVEMENTS") return `No recorded inventory movements during the last ${windowDays} completed days.`
-  if (product.inventoryMovementObservation.contextCode === "INSUFFICIENT_HISTORY") return `Inventory movement history is not complete for this ${windowDays}-day window.`
+function movementExplanation(product: SmartInventoryProduct, windowMonths: number) {
+  if (product.inventoryMovementObservation.contextCode === "NO_RECORDED_INVENTORY_MOVEMENTS") return `No recorded inventory movements during the last ${windowMonths} completed months.`
+  if (product.inventoryMovementObservation.contextCode === "INSUFFICIENT_HISTORY") return `Inventory movement history is not complete for this ${windowMonths}-month window.`
   return null
 }
 
-function ProductInsight({ product, windowLabel, restockWarningDays, windowDays }: { product: SmartInventoryProduct; windowLabel: string; restockWarningDays: number; windowDays: number }) {
+function ProductInsight({ product, windowLabel, restockWarningDays, windowMonths }: { product: SmartInventoryProduct; windowLabel: string; restockWarningDays: number; windowMonths: number }) {
   const stockExplanation = product.stock.reorderAttention && product.stock.state === "IN_STOCK" && product.daysOfStock.status === "ESTIMATE_AVAILABLE"
     ? `Based on recorded sales, current stock is estimated to last ${formatEstimatedDays(product.daysOfStock.estimatedDays)}. This is within your ${restockWarningDays}-day restock warning window.`
     : product.stock.state === "OUT_OF_STOCK"
@@ -65,7 +65,7 @@ function ProductInsight({ product, windowLabel, restockWarningDays, windowDays }
     : product.stock.state === "LOW_STOCK"
       ? `Current stock is ${formatSmartQuantity(product.stock.currentQuantity)} units, at or below the stock threshold of ${formatSmartQuantity(product.stock.lowStockThreshold)}.`
       : `Current stock is ${formatSmartQuantity(product.stock.currentQuantity)} units.`
-  const movement = movementExplanation(product, windowDays)
+  const movement = movementExplanation(product, windowMonths)
 
   return (
     <article className="rounded-xl border border-border bg-card p-4 sm:p-5">
@@ -83,8 +83,8 @@ function ProductInsight({ product, windowLabel, restockWarningDays, windowDays }
       </dl>
       <div className="mt-5 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
         <p>{stockExplanation}</p>
-        <p>{salesExplanation(product, windowLabel, windowDays)}</p>
-        <p>{estimateExplanation(product, windowDays)}</p>
+        <p>{salesExplanation(product, windowLabel, windowMonths)}</p>
+        <p>{estimateExplanation(product, windowMonths)}</p>
         {movement && <p>{movement}</p>}
       </div>
     </article>
@@ -97,12 +97,12 @@ export function InventoryInsightsPage() {
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<PageFilter>("all")
   const [restockDays, setRestockDays] = useState("7")
-  const [salesWindowDays, setSalesWindowDays] = useState<"30" | "60" | "90">("30")
+  const [salesWindowMonths, setSalesWindowDays] = useState("1")
   const restockMutation = useUpdateSmartInventoryRestockDays()
   const salesWindowMutation = useUpdateSmartInventorySalesWindow()
   const query = useSmartInventorySnapshot(page, SMART_INVENTORY_PAGE_SIZE)
   const snapshot = query.data
-  useEffect(() => { if (snapshot) { setRestockDays(String(snapshot.restockWarningDays)); setSalesWindowDays(String(snapshot.salesWindowDays) as "30" | "60" | "90") } }, [snapshot?.restockWarningDays, snapshot?.salesWindowDays])
+  useEffect(() => { if (snapshot) { setRestockDays(String(snapshot.restockWarningDays)); setSalesWindowDays(String(snapshot.salesWindowMonths)) } }, [snapshot?.restockWarningDays, snapshot?.salesWindowMonths])
 
   const visibleProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
@@ -139,10 +139,12 @@ export function InventoryInsightsPage() {
         <>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div><h2 className="font-semibold">Sales history period</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Choose how many completed business days Basis uses to calculate sales velocity and estimated days of stock. Longer periods can help products that sell less often.</p><p className="mt-1 text-xs text-muted-foreground">This setting applies to everyone in this business. Default: 30 days.</p></div>
-              {(role === "owner" || role === "manager") ? <div className="flex flex-wrap items-center gap-2" aria-label="Sales history period">
-                {[30, 60, 90].map((days) => <Button key={days} disabled={salesWindowMutation.isPending || snapshot.salesWindowDays === days} onClick={() => salesWindowMutation.mutate(days as 30 | 60 | 90)} variant={snapshot.salesWindowDays === days ? "default" : "outline"}>{days} days</Button>)}
-              </div> : <p className="text-sm text-muted-foreground">Only owners and managers can change this setting.</p>}
+              <div><h2 className="font-semibold">Sales history period</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Choose how many completed calendar months Basis uses to calculate sales velocity and estimated days of stock. Longer periods can help products that sell less often.</p><p className="mt-1 text-xs text-muted-foreground">This setting applies to everyone in this business. Default: 1 month. Choose any whole period from 1 to 12 months.</p></div>
+              {(role === "owner" || role === "manager") ? <label className="grid gap-1 text-sm font-medium">Sales history
+                <select aria-label="Sales history period" className="h-10 min-w-40 rounded-md border border-border bg-background px-3 text-sm" disabled={salesWindowMutation.isPending} onChange={(event) => { const value = Number(event.target.value); setSalesWindowMonths(event.target.value); salesWindowMutation.mutate(value) }} value={salesWindowMonths}>
+                  {Array.from({ length: 12 }, (_, index) => index + 1).map((months) => <option key={months} value={months}>{months} {months === 1 ? "month" : "months"}</option>)}
+                </select>
+              </label> : <p className="text-sm text-muted-foreground">Only owners and managers can change this setting.</p>}
             </div>
             {salesWindowMutation.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn't save the sales history period. Please try again.</p>}
             {salesWindowMutation.isSuccess && <p className="mt-3 text-sm text-primary" role="status">Sales history period updated.</p>}
@@ -151,8 +153,8 @@ export function InventoryInsightsPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold">Restock warning</h2>
-                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Basis checks recorded sales across the selected completed business-day window. When reliable sales history shows that current stock may last no longer than this setting, the product is flagged for restocking. Existing low-stock and out-of-stock warnings remain active.</p>
-                <p className="mt-1 text-xs text-muted-foreground">Restock warning: {snapshot.restockWarningDays} days · Sales history: {snapshot.salesWindowDays} days</p>
+                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Basis checks recorded sales across the selected completed calendar-month window. When reliable sales history shows that current stock may last no longer than this setting, the product is flagged for restocking. Existing low-stock and out-of-stock warnings remain active.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Restock warning: {snapshot.restockWarningDays} days · Sales history: {snapshot.salesWindowMonths} {snapshot.salesWindowMonths === 1 ? "month" : "months"}</p>
               </div>
               {(role === "owner" || role === "manager") ? (
                 <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); const value = Number(restockDays); if (Number.isInteger(value) && value >= 1 && value <= 365) restockMutation.mutate(value) }}>
@@ -177,7 +179,7 @@ export function InventoryInsightsPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <StatCard label="Out of Stock" tone="destructive" value={outOfStock} />
               <StatCard label="Low Stock" tone="warning" value={lowStock} />
-              <StatCard help={`${snapshot.salesWindowDays}-day observation window`} label="Insufficient History" value={insufficient} />
+              <StatCard help={`${snapshot.salesWindowMonths}-month observation window`} label="Insufficient History" value={insufficient} />
             </div>
           </div>
 
@@ -188,7 +190,7 @@ export function InventoryInsightsPage() {
           <p className="text-xs text-muted-foreground">Search and filters apply to this page only because the Smart Inventory data contract does not provide server-side search or filtering.</p>
 
           {visibleProducts.length === 0 && <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center"><PackageSearch aria-hidden="true" className="mx-auto size-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">{pageProducts.length === 0 ? "No active products to analyze." : "No matching products on this page."}</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{pageProducts.length === 0 ? "Add active products to begin reviewing stock facts." : "Adjust the page-scoped search or filter to see another fact on this page."}</p></div>}
-          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} restockWarningDays={snapshot.restockWarningDays} windowDays={snapshot.salesWindowDays} />)}</div>}
+          {visibleProducts.length > 0 && <div className="space-y-3">{visibleProducts.map((product) => <ProductInsight key={product.productId} product={product} windowLabel={windowLabel} restockWarningDays={snapshot.restockWarningDays} windowMonths={snapshot.salesWindowMonths} />)}</div>}
 
           {totalPages > 1 && <nav aria-label="Smart Inventory pagination" className="flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-sm"><Button aria-label="Previous Smart Inventory page" disabled={page <= 1 || query.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))} variant="outline"><ChevronLeft aria-hidden="true" className="mr-1 size-4" />Previous</Button><span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span><Button aria-label="Next Smart Inventory page" disabled={page >= totalPages || query.isFetching} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} variant="outline">Next<ChevronRight aria-hidden="true" className="ml-1 size-4" /></Button></nav>}
         </>
