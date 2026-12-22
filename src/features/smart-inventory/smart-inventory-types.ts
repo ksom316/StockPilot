@@ -40,9 +40,11 @@ export interface SmartInventoryProduct {
     averageRecordedQuantityPerDay: string | null
   }
   daysOfStock: {
-    status: "ESTIMATE_AVAILABLE" | "DAYS_ESTIMATE_UNAVAILABLE"
+    status: "ESTIMATE_AVAILABLE" | "PROVISIONAL_ESTIMATE" | "DAYS_ESTIMATE_UNAVAILABLE"
     unavailableReason: SmartInventoryDaysUnavailableReason | null
     estimatedDays: string | null
+    estimateBasis?: "ELIGIBLE_HISTORY" | "RECORDED_SALES_FALLBACK" | null
+    basisSaleDates?: number | null
   }
   inventoryMovementObservation: {
     eligibleMonths: number
