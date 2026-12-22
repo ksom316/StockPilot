@@ -32,7 +32,7 @@ const snapshot = (products = [product()]) => ({
   asOfDate: "2026-09-22",
   restockWarningDays: 7,
   salesWindowMonths: 1,
-  window: { startDate: "2026-08-23", endDateExclusive: "2026-09-22", completedBusinessMonths: 1 },
+  window: { startDate: "2026-08-01", endDateExclusive: "2026-09-01", completedBusinessMonths: 1 },
   modules: { smartInsightsEnabled: true, salesEnabled: true },
   pagination: { page: 1, pageSize: 2, totalItems: products.length, totalPages: 1 },
   products,
@@ -82,7 +82,7 @@ describe("Smart Inventory experience", () => {
     renderPage()
     expect(screen.getAllByText("Out of Stock").length).toBeGreaterThan(0)
     expect(screen.getAllByText("In Stock").length).toBeGreaterThan(0)
-    expect(screen.getByText(/No Recorded Sales during the last 1 completed month/i)).toBeInTheDocument()
+    expect(screen.getByText(/No Recorded Sales during the last 1 month/i)).toBeInTheDocument()
     expect(screen.getByText(/Not enough complete history yet for a 30-day Sales estimate/i)).toBeInTheDocument()
     expect(screen.queryByText(/Slow|Poor Seller|Low Demand/i)).not.toBeInTheDocument()
   })
@@ -115,8 +115,8 @@ describe("Smart Inventory experience", () => {
     ]
     queryMocks.useSnapshot.mockReturnValue({ data: snapshot(products), isLoading: false, isError: false, isFetching: false, refetch: vi.fn() })
     renderPage()
-    expect(screen.getByText(/only 0 of the 1 completed months needed/i)).toBeInTheDocument()
-    expect(screen.getByText(/no sales were recorded in the last 1 completed month/i)).toBeInTheDocument()
+    expect(screen.getByText(/only 0 months of 1 month needed/i)).toBeInTheDocument()
+    expect(screen.getByText(/no sales were recorded in the last 1 month/i)).toBeInTheDocument()
   })
 
   it("keeps Sales-disabled businesses useful without Sales claims", () => {
