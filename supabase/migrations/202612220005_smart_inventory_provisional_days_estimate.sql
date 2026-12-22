@@ -265,7 +265,7 @@ begin
         'recorded_sales_quantity', case when v_sales_enabled then fact.recorded_sales_quantity::text else null end,
         'distinct_sale_dates', case when v_sales_enabled then fact.distinct_sale_dates else null end,
         'average_recorded_quantity_per_day', case
-          when v_sales_enabled and fact.sales_eligible_months = v_sales_window_months and fact.estimate_sales_quantity > 0
+          when v_sales_enabled and fact.sales_eligible_months > 0 and fact.estimate_sales_quantity > 0
             then (fact.estimate_sales_quantity / fact.sales_observation_days::numeric)::text
           else null
         end
