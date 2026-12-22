@@ -31,7 +31,7 @@ export interface SmartInventoryProduct {
   }
   salesObservation: {
     enabled: boolean
-    eligibleDays: number
+    eligibleMonths: number
     completeWindow: boolean
     contextCode: SmartInventorySalesContext
     recordedSalesQuantity: string | null
@@ -44,7 +44,7 @@ export interface SmartInventoryProduct {
     estimatedDays: string | null
   }
   inventoryMovementObservation: {
-    eligibleDays: number
+    eligibleMonths: number
     completeWindow: boolean
     contextCode: SmartInventoryMovementContext
     movementCount: number
@@ -57,11 +57,11 @@ export interface SmartInventorySnapshot {
   timezone: string
   asOfDate: string
   restockWarningDays: number
-  salesWindowDays: 30 | 60 | 90
+  salesWindowMonths: number
   window: {
     startDate: string
     endDateExclusive: string
-    completedBusinessDates: number
+    completedBusinessMonths: number
   }
   modules: {
     smartInsightsEnabled: boolean
