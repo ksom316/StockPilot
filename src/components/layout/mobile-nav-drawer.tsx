@@ -152,7 +152,7 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
           <div className="flex min-w-0 items-center gap-2">
             <BrandMark className="size-8 shrink-0 rounded-md" decorative />
             <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight text-sidebar-accent-foreground">StockPilot</p>
+              <p className="text-sm font-semibold tracking-tight text-sidebar-accent-foreground">Basis</p>
               <p className="truncate text-xs text-sidebar-muted-foreground" title={businessName}>{businessName}</p>
             </div>
           </div>
