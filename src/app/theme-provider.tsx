@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type PropsWithChildren } from "react"
 
 export type Theme = "light" | "dark"
+export type ColorTheme = "green" | "basis-blue"
 
 interface ThemeContextValue {
   theme: Theme
@@ -11,6 +12,7 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue>({ theme: "light", setTheme: () => undefined, toggleTheme: () => undefined })
 const STORAGE_KEY = "basis-theme"
 const LEGACY_STORAGE_KEY = "stockpilot-theme"
+const COLOR_THEME_STORAGE_KEY = "basis-color-theme"
 
 function readStoredTheme(): Theme {
   try {
@@ -33,10 +35,10 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     } catch {
       // The active theme still works for this session when storage is unavailable.
     }
-  }, [theme])
+  }, [theme, colorTheme])
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme((current) => current === "dark" ? "light" : "dark") }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme((current) => current === "dark" ? "light" : "dark"), colorTheme, toggleColorTheme: () => setColorTheme((current) => current === "green" ? "basis-blue" : "green") }}>
       {children}
     </ThemeContext.Provider>
   )
