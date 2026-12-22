@@ -3,6 +3,7 @@ export type SmartInventoryStockState = "OUT_OF_STOCK" | "LOW_STOCK" | "IN_STOCK"
 export type SmartInventorySalesContext =
   | "RECORDED_SALES_OBSERVED"
   | "NO_RECORDED_SALES"
+  | "NO_ELIGIBLE_SALES"
   | "INSUFFICIENT_HISTORY"
   | "SALES_DISABLED"
 
