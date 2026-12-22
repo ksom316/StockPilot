@@ -204,7 +204,7 @@ begin
         'context_code', case
           when not v_sales_enabled then 'SALES_DISABLED'
           when fact.sales_eligible_days < 30 then 'INSUFFICIENT_HISTORY'
-          when fact.estimate_sales_quantity = 0 then 'NO_RECORDED_SALES_30D'
+          when fact.recorded_sales_quantity = 0 then 'NO_RECORDED_SALES_30D'
           else 'RECORDED_SALES_OBSERVED'
         end,
         'recorded_sales_quantity', case when v_sales_enabled then fact.recorded_sales_quantity::text else null end,
