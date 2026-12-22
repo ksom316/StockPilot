@@ -44,7 +44,7 @@ function estimateExplanation(product: SmartInventoryProduct, windowMonths: numbe
     const saleDays = product.daysOfStock.basisSaleDates ?? product.salesObservation.distinctSaleDates ?? 0
     return `Provisional estimate: ${formatEstimatedDays(product.daysOfStock.estimatedDays)} based on the available sales across ${saleDays} ${saleDays === 1 ? "sale day" : "sale days"}. This is an early guide, not a reliable sales pattern yet.`
   }
-  if (product.daysOfStock.status === "PROVISIONAL_ESTIMATE") {\n    const saleDays = product.daysOfStock.basisSaleDates ?? product.salesObservation.distinctSaleDates ?? 0\n    return `Provisional estimate: ${formatEstimatedDays(product.daysOfStock.estimatedDays)} based on ${saleDays} ${saleDays === 1 ? "sale day" : "sale days"}. This is an early guide, not a reliable sales pattern yet.`\n  }\n  if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") {
+  if (product.daysOfStock.status === "ESTIMATE_AVAILABLE") {
     const eligibleMonths = product.salesObservation.eligibleMonths
     return eligibleMonths < windowMonths
       ? `Early estimate: ${formatEstimatedDays(product.daysOfStock.estimatedDays)} based on ${eligibleMonths} of ${windowMonths} months of sales. More history will improve reliability.`
