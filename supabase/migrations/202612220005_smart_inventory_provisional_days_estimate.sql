@@ -124,18 +124,6 @@ begin
       and sale.sold_at >= v_sales_observation_start::timestamp at time zone v_timezone
       and sale.sold_at < v_window_end
   ),
-  sales_by_product as (
-    select item.product_id,
-      sum(item.inventory_quantity)::numeric as recorded_sales_quantity,
-      sum(item.inventory_quantity) filter (where sale.sold_at < v_window_end)::numeric as estimate_sales_quantity,
-      count(distinct (sale.sold_at at time zone v_timezone)::date) filter (where sale.sold_at < v_window_end)::integer as distinct_sale_dates
-    from selected_sales as sale
-    join public.sale_items as item
-      on item.business_id = p_business_id
-     and item.sale_id = sale.id
-    join paged_products as product on product.id = item.product_id
-    group by item.product_id
-  ),
   movements_by_product as (
     select movement.product_id,
       count(*)::bigint as movement_count,
@@ -201,6 +189,22 @@ begin
         else null
       end as sales_observable_start
     from sales_eligibility
+  ),
+  sales_by_product as (
+    select item.product_id,
+      sum(item.inventory_quantity)::numeric as recorded_sales_quantity,
+      sum(item.inventory_quantity)::numeric as estimate_sales_quantity,
+      count(distinct (sale.sold_at at time zone v_timezone)::date)::integer as distinct_sale_dates
+    from eligible_starts as product
+    join selected_sales as sale
+      on product.sales_observable_start is not null
+     and sale.sold_at >= product.sales_observable_start::timestamp at time zone v_timezone
+     and sale.sold_at < v_window_end
+    join public.sale_items as item
+      on item.business_id = p_business_id
+     and item.sale_id = sale.id
+     and item.product_id = product.id
+    group by item.product_id
   ),
   facts as (
     select product.*,
