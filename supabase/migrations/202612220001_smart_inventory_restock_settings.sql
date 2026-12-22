@@ -29,7 +29,7 @@ begin
   end if;
 
   v_role := private.active_business_role(p_business_id);
-  if v_role not in ('owner', 'manager', 'employee') then
+  if v_role is null or v_role not in ('owner', 'manager', 'employee') then
     raise exception 'Smart Inventory access is required' using errcode = '42501';
   end if;
 
@@ -74,7 +74,7 @@ begin
   end if;
 
   v_role := private.active_business_role(p_business_id);
-  if v_role not in ('owner', 'manager') then
+  if v_role is null or v_role not in ('owner', 'manager') then
     raise exception 'Owner or manager access is required to change Smart Inventory settings' using errcode = '42501';
   end if;
 
