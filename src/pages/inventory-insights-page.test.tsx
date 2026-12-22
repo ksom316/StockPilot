@@ -109,7 +109,7 @@ describe("Smart Inventory experience", () => {
       product({
         productId: "product-no-sales",
         productName: "No Sales Product",
-        salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_SALES_30D", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
+        salesObservation: { enabled: true, eligibleDays: 30, completeWindow: true, contextCode: "NO_RECORDED_SALES", recordedSalesQuantity: "0.000", distinctSaleDates: 0, averageRecordedQuantityPerDay: null },
         daysOfStock: { status: "DAYS_ESTIMATE_UNAVAILABLE", unavailableReason: "ZERO_RECORDED_SALES", estimatedDays: null },
       }),
     ]
