@@ -2,7 +2,7 @@ export type SmartInventoryStockState = "OUT_OF_STOCK" | "LOW_STOCK" | "IN_STOCK"
 
 export type SmartInventorySalesContext =
   | "RECORDED_SALES_OBSERVED"
-  | "NO_RECORDED_SALES_30D"
+  | "NO_RECORDED_SALES"
   | "INSUFFICIENT_HISTORY"
   | "SALES_DISABLED"
 
@@ -14,7 +14,7 @@ export type SmartInventoryDaysUnavailableReason =
   | "FEWER_THAN_THREE_SALE_DATES"
 
 export type SmartInventoryMovementContext =
-  | "NO_RECORDED_INVENTORY_MOVEMENTS_30D"
+  | "NO_RECORDED_INVENTORY_MOVEMENTS"
   | "RECORDED_INVENTORY_MOVEMENTS_OBSERVED"
   | "NO_MOVEMENT_ATTENTION_UNAVAILABLE"
   | "INSUFFICIENT_HISTORY"
