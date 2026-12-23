@@ -35,6 +35,12 @@ export function AnalystPage() {
   const customRange = period === "CUSTOM" && business ? getAnalyticsDateRange("custom", business.timezone, new Date(), customStart, customEnd) : null
 
   useEffect(() => {
+    let active = true
+    void checkAiAvailability().then((enabled) => { if (active) setPlatformAiEnabled(enabled) }).catch(() => { if (active) setAvailabilityFailed(true) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     // A workspace switch must never retain generated content from the previous business.
     requestId.current += 1
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -72,7 +78,9 @@ export function AnalystPage() {
   return <section className="space-y-6">
     <PageHeader description="Get grounded answers based on recorded Basis business data. AI Analyst is a single-turn summary tool, not an accounting system or recommendation engine." eyebrow="AI Analyst" title="Ask about your business" />
 
-    {isAvailabilityPending && <section className="rounded-xl border bg-muted/30 p-5 text-sm text-muted-foreground" role="status">Checking AI availability…</section>}\n    {availabilityFailed && !isModuleDisabled && <section className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5 text-sm" role="status"><h2 className="font-semibold">AI availability could not be checked</h2><p className="mt-1 text-muted-foreground">Refresh this page to check again. AI requests are unavailable until the status can be confirmed.</p></section>}\n    {isGloballyDisabled && <section aria-labelledby="analyst-paused-title" className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5" role="status"><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300">Ⅱ</span><div><h2 className="font-semibold" id="analyst-paused-title">AI Analyst is temporarily paused</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{isModuleDisabled ? "AI Analyst is turned off for this workspace. A workspace owner can enable it again in Settings. Your business data is not affected." : "The Basis team has temporarily switched off AI Analyst. Your workspace, inventory, sales, and other business data are not affected. You can continue using the rest of Basis while this feature is paused."}</p></div></div></section>}
+    {isAvailabilityPending && <section className="rounded-xl border bg-muted/30 p-5 text-sm text-muted-foreground" role="status">Checking AI availability…</section>}
+    {availabilityFailed && !isModuleDisabled && <section className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5 text-sm" role="status"><h2 className="font-semibold">AI availability could not be checked</h2><p className="mt-1 text-muted-foreground">Refresh this page to check again. AI requests are unavailable until the status can be confirmed.</p></section>}
+    {isGloballyDisabled && <section aria-labelledby="analyst-paused-title" className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5" role="status"><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300">Ⅱ</span><div><h2 className="font-semibold" id="analyst-paused-title">AI Analyst is temporarily paused</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{isModuleDisabled ? "AI Analyst is turned off for this workspace. A workspace owner can enable it again in Settings. Your business data is not affected." : "The Basis team has temporarily switched off AI Analyst. Your workspace, inventory, sales, and other business data are not affected. You can continue using the rest of Basis while this feature is paused."}</p></div></div></section>}
 
     {!isGloballyDisabled && !isAvailabilityPending && !availabilityFailed && platformAiEnabled === true && <form className={`rounded-xl border border-primary/20 bg-card p-5 sm:p-6 ${isGloballyDisabled ? "opacity-70" : ""}`} onSubmit={(event) => { void submit(event).catch(() => undefined) }}>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,0.35fr)_minmax(0,1fr)] sm:items-start">
