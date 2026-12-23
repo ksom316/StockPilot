@@ -40,3 +40,12 @@ export async function askAnalyst(input: AnalystRequest): Promise<AnalystResponse
   if (!isResponse(data)) throw new AnalystDataError("AI Analyst returned an unexpected response.", "INVALID_PROVIDER_RESPONSE", 502)
   return data
 }
+
+export async function checkAiAvailability(): Promise<boolean> {
+  if (!supabase) throw new AnalystDataError("AI availability could not be checked.", "INTERNAL_ERROR")
+  const { data, error } = await supabase.functions.invoke("ai-availability", { body: {} })
+  if (error || !data || typeof data.enabled !== "boolean") {
+    throw new AnalystDataError("AI availability could not be checked. Please refresh and try again.", "INTERNAL_ERROR")
+  }
+  return data.enabled
+}
