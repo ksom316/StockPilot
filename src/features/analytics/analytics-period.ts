@@ -1,8 +1,6 @@
 import { isValidIsoDate } from "@/features/finance/finance-money"
 import { getDateInTimezone } from "@/features/finance/finance-period"
 
-const maximumAnalyticsRangeDays = 366
-
 export type AnalyticsPeriod = "today" | "yesterday" | "week" | "last_week" | "month" | "last_month" | "last_30" | "last_90" | "custom"
 export interface AnalyticsDateRange { startDate: string; endDate: string }
 
@@ -23,8 +21,7 @@ function endOfMonth(value: string) {
 
 function isValidCustomRange(startDate: string, endDate: string, today: string) {
   if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate) || startDate > endDate || endDate > today) return false
-  const elapsed = (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000
-  return elapsed < maximumAnalyticsRangeDays
+  return true
 }
 
 export function getAnalyticsDateRange(period: AnalyticsPeriod, timezone: string, now = new Date(), customStart = "", customEnd = ""): AnalyticsDateRange | null {
