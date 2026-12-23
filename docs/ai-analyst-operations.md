@@ -31,3 +31,22 @@ supabase secrets set AI_ANALYST_ENABLED=true --project-ref gjbnsponctwoknlvfawx
 The function fails closed: any value other than the exact string `true`, including a missing secret, disables AI Analyst. The switch is checked after authentication and before loading business context, reserving quota, or calling OpenRouter. Paused requests return `AI_ANALYST_DISABLED` and do not consume AI quota.
 
 After merging and deploying the Edge Function code, secret changes can be applied with the commands above. No frontend build-time variable is used for this control.
+
+
+## Global AI pause and page availability
+
+The `AI_ANALYST_ENABLED` Edge Function secret is the shared global switch for AI Analyst and Business Opportunities AI explanations. Set it to the exact string `true` to enable both features; any other value, including an unset secret, disables both.
+
+```sh
+supabase secrets set AI_ANALYST_ENABLED=false --project-ref gjbnsponctwoknlvfawx
+supabase secrets set AI_ANALYST_ENABLED=true --project-ref gjbnsponctwoknlvfawx
+```
+
+Both pages check the authenticated `ai-availability` Edge Function when they open. This endpoint only reads the shared switch; it does not load business data, call the AI provider, or reserve quota. If the check fails, the pages fail closed and keep AI actions unavailable.
+
+Deploy the availability endpoint and the updated Opportunity Advisor after merging:
+
+```sh
+supabase functions deploy ai-availability --project-ref gjbnsponctwoknlvfawx
+supabase functions deploy opportunity-advisor --project-ref gjbnsponctwoknlvfawx
+```

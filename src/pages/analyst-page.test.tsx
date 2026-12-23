@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AnalystPage } from "@/pages/analyst-page"
 import { createBusinessValue, testBusiness, TestBusinessProvider } from "@/test/auth-test-utils"
 
-const mocks = vi.hoisted(() => ({ askAnalyst: vi.fn() }))
-vi.mock("@/features/analyst/analyst-service", () => ({ askAnalyst: mocks.askAnalyst }))
+const mocks = vi.hoisted(() => ({ askAnalyst: vi.fn(), checkAiAvailability: vi.fn() }))
+vi.mock("@/features/analyst/analyst-service", () => ({ askAnalyst: mocks.askAnalyst, checkAiAvailability: mocks.checkAiAvailability }))
 
 const answer = {
   requestId: "request-1",
@@ -25,7 +25,22 @@ function AnalystWorkspace({ id }: { id: string }) {
 }
 
 describe("AnalystPage", () => {
-  beforeEach(() => mocks.askAnalyst.mockReset())
+  beforeEach(() => { mocks.askAnalyst.mockReset(); mocks.checkAiAvailability.mockReset().mockResolvedValue(true) })
+
+  it("checks the platform pause before showing the Analyst form", async () => {
+    mocks.checkAiAvailability.mockResolvedValue(false)
+    renderPage()
+    expect(await screen.findByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
+    expect(mocks.askAnalyst).not.toHaveBeenCalled()
+  })
+
+  it("fails closed when the availability check cannot be completed", async () => {
+    mocks.checkAiAvailability.mockRejectedValue(new Error("offline"))
+    renderPage()
+    expect(await screen.findByText(/AI availability could not be checked/i)).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
+  })
 
   it("shows a clear paused state and disables AI requests when the platform kill switch is active", async () => {
     const user = userEvent.setup()
@@ -35,8 +50,8 @@ describe("AnalystPage", () => {
       503,
     ))
     renderPage()
-    await user.type(screen.getByRole("textbox", { name: "Question" }), "How were sales?")
-    await user.click(screen.getByRole("button", { name: /ask analyst/i }))
+    await user.type(await screen.findByRole("textbox", { name: "Question" }), "How were sales?")
+    await user.click(await screen.findByRole("button", { name: /ask analyst/i }))
     expect(await screen.findByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
     expect(screen.getByText(/your workspace, inventory, sales, and other business data are not affected/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /ask analyst/i })).toBeDisabled()
@@ -62,9 +77,9 @@ describe("AnalystPage", () => {
     const user = userEvent.setup()
     mocks.askAnalyst.mockResolvedValue(answer)
     renderPage()
-    await user.selectOptions(screen.getByRole("combobox", { name: "Analysis period" }), "TODAY")
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Analysis period" }), "TODAY")
     await user.type(screen.getByRole("textbox", { name: "Question" }), "What happened?")
-    await user.click(screen.getByRole("button", { name: "Ask Analyst" }))
+    await user.click(await screen.findByRole("button", { name: "Ask Analyst" }))
     expect(mocks.askAnalyst).toHaveBeenCalledWith({ businessId: testBusiness.id, period: "TODAY", question: "What happened?" })
     expect(await screen.findByRole("heading", { name: "Answer" })).toBeInTheDocument()
     expect(screen.getByText(answer.answer)).toBeInTheDocument()
@@ -79,8 +94,8 @@ describe("AnalystPage", () => {
     mocks.askAnalyst.mockResolvedValue(answer)
     renderPage()
     await user.selectOptions(screen.getByRole("combobox", { name: "Analysis period" }), "CUSTOM")
-    fireEvent.change(screen.getByLabelText("Analysis start date"), { target: { value: "2026-09-01" } })
-    fireEvent.change(screen.getByLabelText("Analysis end date"), { target: { value: "2026-09-15" } })
+    fireEvent.change(await screen.findByLabelText("Analysis start date"), { target: { value: "2026-09-01" } })
+    fireEvent.change(await screen.findByLabelText("Analysis end date"), { target: { value: "2026-09-15" } })
     await user.type(screen.getByRole("textbox", { name: "Question" }), "What changed?")
     await user.click(screen.getByRole("button", { name: "Ask Analyst" }))
     expect(mocks.askAnalyst).toHaveBeenCalledWith({ businessId: testBusiness.id, period: "CUSTOM", question: "What changed?", startDate: "2026-09-01", endDate: "2026-09-15" })

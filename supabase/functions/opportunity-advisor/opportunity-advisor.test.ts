@@ -19,7 +19,7 @@ class FakeProvider implements AiProvider {
   assertConfigured() { if (!this.configured) throw new AnalystError(503, "AI_NOT_CONFIGURED", "AI Opportunity Advisor is not configured.") }
   async analyze(input: AnalystProviderInput, signal?: AbortSignal): Promise<AnalystProviderResult> { this.calls.push(input); await this.stall?.(signal); if (this.error) throw this.error; return { response: this.response, provider: "fake", model: "fake", latencyMs: 1, usage: { inputTokens: 1, outputTokens: 1 }, diagnostics: { configuredModel: "openrouter/free", returnedModel: "routed/test-model", finishReason: "stop", httpStatus: 200 } } }
 }
-function setup(options: { provider?: FakeProvider; context?: unknown; contextError?: AnalystError; reservation?: "RESERVED" | "USER_HOURLY_LIMIT" | "BUSINESS_DAILY_LIMIT"; stallStage?: string; cleanupError?: boolean; successCompletionError?: boolean; requestDeadlineMs?: number; stageTimeoutMs?: number; responseValidationTimeoutMs?: number } = {}) {
+function setup(options: { provider?: FakeProvider; context?: unknown; contextError?: AnalystError; reservation?: "RESERVED" | "USER_HOURLY_LIMIT" | "BUSINESS_DAILY_LIMIT"; stallStage?: string; cleanupError?: boolean; successCompletionError?: boolean; requestDeadlineMs?: number; stageTimeoutMs?: number; responseValidationTimeoutMs?: number; enabled?: boolean } = {}) {
   const provider = options.provider ?? new FakeProvider(); const completions: unknown[] = []; const logs = vi.fn()
   const stall = async (stage: string, signal?: AbortSignal) => {
     if (options.stallStage !== stage) return
@@ -32,7 +32,7 @@ function setup(options: { provider?: FakeProvider; context?: unknown; contextErr
   const dependencies: AdvisorDependencies = { provider, async authenticate(_token, signal) { await stall("authentication", signal); return "user" }, async getOpportunities(_token, _businessId, signal) { await stall("opportunities_rpc", signal); if (options.contextError) throw options.contextError; return options.context ?? context }, async reserveQuota(_user, _businessId, _requestId, signal) { await stall("quota_reservation", signal); return options.reservation ?? "RESERVED" }, async completeUsage(_user, _request, metadata, signal) { if (metadata.status === "succeeded") { await stall("usage_completion", signal); if (options.successCompletionError) throw new Error("success completion unavailable") } if (options.cleanupError && metadata.status === "failed") throw new Error("cleanup unavailable"); completions.push(metadata) }, log: logs }
   const shortTimeouts = options.stallStage || options.stageTimeoutMs || options.responseValidationTimeoutMs !== undefined ? { request_body: options.stageTimeoutMs ?? 5, authentication: options.stageTimeoutMs ?? 5, opportunities_rpc: options.stageTimeoutMs ?? 5, quota_reservation: options.stageTimeoutMs ?? 5, openrouter: options.stageTimeoutMs ?? 5, response_validation: options.responseValidationTimeoutMs ?? 5, usage_completion: options.stageTimeoutMs ?? 5 } : undefined
   if (options.responseValidationTimeoutMs !== undefined && shortTimeouts) shortTimeouts.response_validation = options.responseValidationTimeoutMs
-  return { provider, completions, logs, dependencies, handler: createOpportunityAdvisorHandler(dependencies, new Set(), { requestDeadlineMs: options.requestDeadlineMs ?? 1000, stageTimeouts: shortTimeouts }) }
+  return { provider, completions, logs, dependencies, handler: createOpportunityAdvisorHandler(dependencies, new Set(), { requestDeadlineMs: options.requestDeadlineMs ?? 1000, stageTimeouts: shortTimeouts, enabled: options.enabled ?? true }) }
 }
 function request(body: unknown) { return new Request("http://localhost", { method: "POST", headers: { Authorization: "Bearer token", "Content-Type": "application/json" }, body: JSON.stringify(body) }) }
 function expectSimpleEnglishPrompt(input: AnalystProviderInput) {
@@ -43,6 +43,16 @@ function expectSimpleEnglishPrompt(input: AnalystProviderInput) {
 }
 
 describe("Business Opportunity Advisor", () => {
+  it("fails closed when the global AI switch is disabled before loading context or reserving quota", async () => {
+    const env = setup({ enabled: false })
+    const response = await env.handler(request({ businessId: BUSINESS_ID }))
+    const body = await response.json()
+    expect(response.status).toBe(503)
+    expect(body.error.code).toBe("FEATURE_DISABLED")
+    expect(env.provider.calls).toHaveLength(0)
+    expect(env.completions).toHaveLength(0)
+    expect(env.logs).not.toHaveBeenCalledWith(expect.objectContaining({ event: "stage_started", stage: "opportunities_rpc" }))
+  })
   it("uses deterministic signals and hydrates only trusted evidence", async () => {
     const env = setup(); const response = await env.handler(request({ businessId: BUSINESS_ID, focus: "Explain this" })); const body = await response.json()
     expect(response.status).toBe(200); expect(body.opportunities[0].signalId).toBe(SIGNAL_ID); expect(body.opportunities[0].evidence[0].value).toBe("6.000"); expect(env.provider.calls[0].context.signals).toHaveLength(1)
