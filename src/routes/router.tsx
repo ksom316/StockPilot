@@ -62,7 +62,7 @@ export const routes = [
                 const module = await import("@/pages/inventory-insights-page")
                 return { Component: module.InventoryInsightsPage, HydrateFallback: RouteLoadingScreen }
               } }] },
-              { element: <RequireModule module="smart_insights" allowedRoles={["owner", "manager"]} />, children: [{ path: "/opportunities", lazy: async () => {
+              { element: <RequireModule module="smart_insights" allowedRoles={["owner", "manager"]} allowDisabled />, children: [{ path: "/opportunities", lazy: async () => {
                 const module = await import("@/pages/opportunities-page")
                 return { Component: module.OpportunitiesPage, HydrateFallback: RouteLoadingScreen }
               } }] },
@@ -94,7 +94,7 @@ export const routes = [
                 { path: "/finance", element: <FinanceOverviewPage /> },
                 { path: "/finance/expenses", lazy: async () => { const module = await import("@/pages/finance-expenses-page"); return { Component: module.FinanceExpensesPage, HydrateFallback: RouteLoadingScreen } } },
               ] },
-              { element: <RequireModule module="ai_analyst" allowedRoles={["owner", "manager"]} />, children: [{ path: "/analyst", lazy: async () => { const module = await import("@/pages/analyst-page"); return { Component: module.AnalystPage, HydrateFallback: RouteLoadingScreen } } }] },
+              { element: <RequireModule module="ai_analyst" allowedRoles={["owner", "manager"]} allowDisabled />, children: [{ path: "/analyst", lazy: async () => { const module = await import("@/pages/analyst-page"); return { Component: module.AnalystPage, HydrateFallback: RouteLoadingScreen } } }] },
             ],
           },
           { path: "/team/accept", lazy: async () => {

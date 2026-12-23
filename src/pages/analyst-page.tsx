@@ -25,7 +25,8 @@ export function AnalystPage() {
   const [result, setResult] = useState<AnalystResponse | null>(null)
   const [error, setError] = useState<AnalystDataError | null>(null)
   const [isPending, setIsPending] = useState(false)
-  const isGloballyDisabled = error?.code === "AI_ANALYST_DISABLED"
+  const isModuleDisabled = !enabledModules.includes("ai_analyst")
+  const isGloballyDisabled = isModuleDisabled || error?.code === "AI_ANALYST_DISABLED"
   const requestId = useRef(0)
   const suggestions = useMemo(() => starterQuestions(enabledModules), [enabledModules])
   const customRange = period === "CUSTOM" && business ? getAnalyticsDateRange("custom", business.timezone, new Date(), customStart, customEnd) : null
@@ -41,6 +42,7 @@ export function AnalystPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (isModuleDisabled) return
     const trimmed = question.trim()
     if (!business || !trimmed || trimmed.length > 800) {
       setError(new AnalystDataError("Enter a question between 1 and 800 characters.", "INVALID_REQUEST", 400))
@@ -67,9 +69,9 @@ export function AnalystPage() {
   return <section className="space-y-6">
     <PageHeader description="Get grounded answers based on recorded Basis business data. AI Analyst is a single-turn summary tool, not an accounting system or recommendation engine." eyebrow="AI Analyst" title="Ask about your business" />
 
-    {isGloballyDisabled && <section aria-labelledby="analyst-paused-title" className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5" role="status"><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300">Ⅱ</span><div><h2 className="font-semibold" id="analyst-paused-title">AI Analyst is temporarily paused</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">The Basis team has temporarily switched off AI Analyst. Your workspace, inventory, sales, and other business data are not affected. You can continue using the rest of Basis while this feature is paused.</p></div></div></section>}
+    {isGloballyDisabled && <section aria-labelledby="analyst-paused-title" className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-5" role="status"><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300">Ⅱ</span><div><h2 className="font-semibold" id="analyst-paused-title">AI Analyst is temporarily paused</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{isModuleDisabled ? "AI Analyst is turned off for this workspace. A workspace owner can enable it again in Settings. Your business data is not affected." : "The Basis team has temporarily switched off AI Analyst. Your workspace, inventory, sales, and other business data are not affected. You can continue using the rest of Basis while this feature is paused."}</p></div></div></section>}
 
-    <form className={`rounded-xl border border-primary/20 bg-card p-5 sm:p-6 ${isGloballyDisabled ? "opacity-70" : ""}`} onSubmit={(event) => { void submit(event).catch(() => undefined) }}>
+    {!isGloballyDisabled && <form className={`rounded-xl border border-primary/20 bg-card p-5 sm:p-6 ${isGloballyDisabled ? "opacity-70" : ""}`} onSubmit={(event) => { void submit(event).catch(() => undefined) }}>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,0.35fr)_minmax(0,1fr)] sm:items-start">
         <label className="space-y-1.5 text-sm"><span className="font-medium">Period</span><select aria-label="Analysis period" className={inputClass} onChange={(event) => { setError(null); setPeriod(event.target.value as AnalystPeriod) }} value={period}>{analystPeriods.map((value) => <option key={value} value={value}>{periodLabels[value]}</option>)}</select></label>
         {period === "CUSTOM" && <><label className="space-y-1.5 text-sm"><span className="font-medium">From</span><input aria-label="Analysis start date" className={inputClass} onChange={(event) => setCustomStart(event.target.value)} type="date" value={customStart} /></label><label className="space-y-1.5 text-sm"><span className="font-medium">To</span><input aria-label="Analysis end date" className={inputClass} onChange={(event) => setCustomEnd(event.target.value)} type="date" value={customEnd} /></label></>}

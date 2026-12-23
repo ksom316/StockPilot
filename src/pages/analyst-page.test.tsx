@@ -16,7 +16,7 @@ const answer = {
   suggestedQuestions: ["How did Recorded Sales perform in this period?"],
 }
 
-function renderPage(enabledModules: Array<"sales" | "purchasing" | "expenses" | "smart_insights"> = ["sales", "expenses"]) {
+function renderPage(enabledModules: Array<"sales" | "purchasing" | "expenses" | "smart_insights" | "ai_analyst"> = ["sales", "expenses", "ai_analyst"]) {
   return render(<MemoryRouter><TestBusinessProvider value={createBusinessValue({ business: testBusiness, role: "owner", enabledModules })}><AnalystPage /></TestBusinessProvider></MemoryRouter>)
 }
 
@@ -43,7 +43,7 @@ describe("AnalystPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("shows the initial state and starter questions only for enabled modules", () => {
+  it("shows a paused state immediately when the workspace module is disabled", () => {\n    renderPage([])\n    expect(screen.getByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()\n    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()\n    expect(mocks.askAnalyst).not.toHaveBeenCalled()\n  })\n\n  it("shows the initial state and starter questions only for enabled modules", () => {
     renderPage(["sales"])
     expect(screen.getByRole("heading", { name: /ask about your business/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /how did recorded sales/i })).toBeInTheDocument()

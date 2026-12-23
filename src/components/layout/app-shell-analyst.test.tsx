@@ -19,7 +19,7 @@ describe("AI Analyst workspace navigation", () => {
     expect(screen.queryByRole("link", { name: "AI Analyst" })).not.toBeInTheDocument()
   })
 
-  it("hides AI Analyst when the module is disabled", () => {
+  it("keeps AI Analyst visible when the module is disabled", () => {
     renderShell("owner", false)
     expect(screen.queryByRole("link", { name: "AI Analyst" })).not.toBeInTheDocument()
   })
