@@ -80,7 +80,7 @@ export function AnalystPage() {
       {period === "CUSTOM" && !customRange && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm" role="status">Choose valid business-local dates in order. Custom ranges cannot include future dates or more than 366 calendar days.</p>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground" id="analyst-question-help">{question.length}/800 characters · Answers use the selected business and period.</p><Button disabled={isPending || isGloballyDisabled || !question.trim()} type="submit">{isPending ? "Analyzing…" : "Ask Analyst"}</Button></div>
       {error && !isGloballyDisabled && <p className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{error.message}</p>}
-    </form>
+    </form>}
 
     {!isGloballyDisabled && <section aria-labelledby="starter-questions-title" className="rounded-xl border border-dashed bg-muted/20 p-5"><h2 className="font-semibold" id="starter-questions-title">Try a grounded question</h2><div className="mt-3 grid gap-2 sm:grid-cols-2">{suggestions.map((suggestion) => <button className="rounded-lg border border-border bg-card px-3 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" key={suggestion} onClick={() => setQuestion(suggestion)} type="button">{suggestion}</button>)}</div></section>}
 
