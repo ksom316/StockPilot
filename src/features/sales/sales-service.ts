@@ -33,14 +33,22 @@ export async function recordSale(input: RecordSaleInput): Promise<RecordedSale> 
 
 export async function fetchSales(businessId: string): Promise<SaleSummary[]> {
   if (!supabase) throw new SalesDataError("Sales history is not configured. Refresh and try again.")
-  const { data, error } = await supabase
-    .from("sales")
-    .select(saleSelect)
-    .eq("business_id", businessId)
-    .order("sold_at", { ascending: false })
+  const pageSize = 1000
+  const rows = []
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("sales")
+      .select(saleSelect)
+      .eq("business_id", businessId)
+      .order("sold_at", { ascending: false })
+      .range(offset, offset + pageSize - 1)
 
-  if (error) throw new SalesDataError("We couldn't load sales history. Please try again.", error.code)
-  return (data ?? []).map((row) => {
+    if (error) throw new SalesDataError("We couldn't load sales history. Please try again.", error.code)
+    const page = data ?? []
+    rows.push(...page)
+    if (page.length < pageSize) break
+  }
+  return rows.map((row) => {
     const items = (row.sale_items ?? []).map(mapSaleItem)
     return {
       id: row.id,

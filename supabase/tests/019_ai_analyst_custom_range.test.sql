@@ -19,7 +19,7 @@ select is(public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 
 select is(public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 'CUSTOM', '2026-09-01', '2026-09-15')->'period'->>'endDate', '2026-09-15', 'custom context uses the exact requested end date');
 select throws_ok($$ select public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 'CUSTOM', '2026-09-15', '2026-09-01') $$, '22023', 'A valid custom Analyst date range is required', 'reversed custom ranges are denied');
 select throws_ok($$ select public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 'CUSTOM', '2099-01-01', '2099-01-02') $$, '22023', 'A valid custom Analyst date range is required', 'future custom ranges are denied');
-select throws_ok($$ select public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 'CUSTOM', '2025-01-01', '2026-01-02') $$, '22023', 'A valid custom Analyst date range is required', 'oversized custom ranges are denied');
+select is(public.get_ai_analyst_context('10000000-0000-0000-0000-000000001901', 'CUSTOM', '2021-09-01', '2026-09-15')->'period'->>'startDate', '2021-09-01', 'five-year custom Analyst ranges are accepted');
 select throws_ok($$ select public.get_ai_analyst_context('10000000-0000-0000-0000-000000001902', 'CUSTOM', '2026-09-01', '2026-09-15') $$, '42501', 'Business is unavailable', 'cross-business custom context is denied');
 reset role;
 select * from finish();

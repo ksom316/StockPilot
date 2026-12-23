@@ -35,7 +35,10 @@ select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801',
 select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2026-01-01', '2026-01-03') #>> '{purchasing,daily_trend,1,purchase_receipts}', '12.0000', 'Purchasing trend returns exact decimal strings');
 select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2026-01-01', '2026-01-03') #>> '{finance,daily_trend,0,estimated_gross_profit}', '8.0000', 'Finance trend preserves estimated gross profit semantics');
 select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2026-01-01', '2026-01-03') #>> '{finance,daily_trend,1,operating_expenses}', '3.0000', 'Finance trend returns recorded expenses on their business-local date');
-select throws_like($$ select public.get_analytics_workspace('10000000-0000-0000-0000-000000001802', '2026-01-01', '2026-01-03') $$, '%Business is unavailable%', 'cross-business analytics access is denied');
+select is(jsonb_array_length(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2021-01-01', '2026-01-03')->'sales'->'daily_trend'), 61, 'five-year analytics trends use monthly buckets');
+select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2021-01-01', '2026-01-03') #>> '{sales,daily_trend,60,recorded_sales}', '20.0000', 'monthly Sales trend preserves exact historical totals');
+select is(public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2021-01-01', '2026-01-03') #>> '{finance,daily_trend,60,estimated_gross_profit}', '8.0000', 'monthly Finance trend preserves estimate semantics');
+select throws_like($ select public.get_analytics_workspace('10000000-0000-0000-0000-000000001802', '2026-01-01', '2026-01-03') $, '%Business is unavailable%', 'cross-business analytics access is denied');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000001802","role":"authenticated"}', true);
 select throws_like($$ select public.get_analytics_workspace('10000000-0000-0000-0000-000000001801', '2026-01-01', '2026-01-03') $$, '%Business is unavailable%', 'non-members cannot access analytics');
 reset role;

@@ -59,7 +59,7 @@ export function ReportsPage() {
         {range && <span className="ml-auto text-muted-foreground">Business dates: <span className="font-medium text-foreground">{range.startDate} – {range.endDate}</span></span>}
       </div>
       <div className="hidden print:block"><p className="text-sm text-muted-foreground">{business?.name} · {range ? `${range.startDate} – ${range.endDate}` : "Invalid period"} · Generated {new Date().toLocaleString()}</p></div>
-      {!range && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm" role="status">Choose a valid date range. Custom ranges must be ordered, cannot include future dates, and are limited to 366 calendar days.</p>}
+      {!range && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm" role="status">Choose a valid date range. Custom ranges must be ordered and cannot include future dates.</p>}
       {report.isLoading && <LoadingState className="rounded-lg border border-border bg-card p-8 text-center" label="Loading report…" />}
       {report.isError && <ErrorState onRetry={() => void report.refetch()} title="Report unavailable">We couldn't load this report. Please try again.</ErrorState>}
       {report.data && <>

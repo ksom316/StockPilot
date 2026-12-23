@@ -182,14 +182,14 @@ describe("module-aware dashboard overview", () => {
     expect(screen.getByText("No active products to show.")).toBeInTheDocument()
   })
 
-  it("validates the shared custom date range at 366 days", () => {
+  it("accepts multi-year custom date ranges and still rejects future dates", () => {
     renderDashboard({ enabledModules: [] })
     fireEvent.change(screen.getByLabelText("Period"), { target: { value: "custom" } })
-    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2025-01-01" } })
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2021-01-01" } })
     fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-01-02" } })
-    expect(screen.getByText(/at most 366 calendar days/i)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-01-01" } })
-    expect(screen.queryByText(/at most 366 calendar days/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/valid dates in order/i)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2027-01-01" } })
+    expect(screen.getByText(/cannot include future dates/i)).toBeInTheDocument()
   })
 
   it("passes changed dashboard dates to the existing overview query", () => {

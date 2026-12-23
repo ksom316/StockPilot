@@ -73,7 +73,9 @@ select is(public.get_business_overview('10000000-0000-0000-0000-000000000801', '
 select is(public.get_business_overview('10000000-0000-0000-0000-000000000801', '2026-03-08', '2026-03-08')->'purchasing'->>'quantity_received', '2.125', 'quantity received preserves three-decimal convention');
 select ok(not (public.get_business_overview('10000000-0000-0000-0000-000000000801', '2026-03-08', '2026-03-08') ? 'finance'), 'overview response does not contain Finance section');
 select ok(not (public.get_business_overview('10000000-0000-0000-0000-000000000801', '2026-03-08', '2026-03-08') ? 'customers'), 'overview response does not contain customer data');
-select throws_ok($$ select public.get_business_overview('10000000-0000-0000-0000-000000000801', '2026-03-08', '2027-03-09') $$, '22023', 'A valid date range of at most 366 calendar days is required', 'oversized date range is rejected');
+select is(jsonb_array_length(public.get_business_overview('10000000-0000-0000-0000-000000000801', '2021-03-08', '2026-03-08')->'sales'->'daily_trend'), 61, 'five-year dashboard trend uses monthly buckets');
+select is(public.get_business_overview('10000000-0000-0000-0000-000000000801', '2021-03-08', '2026-03-08')->'sales'->'daily_trend'->60->>'date', '2026-03-01', 'monthly trend uses first day of month');
+select is(public.get_business_overview('10000000-0000-0000-0000-000000000801', '2021-03-08', '2026-03-08')->'sales'->'daily_trend'->60->>'recorded_sales', '9.0002', 'monthly trend preserves exact totals');
 reset role;
 
 -- Empty enabled modules are represented as enabled with exact zeroes and a NULL average.
