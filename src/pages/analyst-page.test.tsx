@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AnalystPage } from "@/pages/analyst-page"
 import { createBusinessValue, testBusiness, TestBusinessProvider } from "@/test/auth-test-utils"
 
-const mocks = vi.hoisted(() => ({ askAnalyst: vi.fn() }))
-vi.mock("@/features/analyst/analyst-service", () => ({ askAnalyst: mocks.askAnalyst }))
+const mocks = vi.hoisted(() => ({ askAnalyst: vi.fn(), checkAiAvailability: vi.fn() }))
+vi.mock("@/features/analyst/analyst-service", () => ({ askAnalyst: mocks.askAnalyst, checkAiAvailability: mocks.checkAiAvailability }))
 
 const answer = {
   requestId: "request-1",
@@ -25,7 +25,22 @@ function AnalystWorkspace({ id }: { id: string }) {
 }
 
 describe("AnalystPage", () => {
-  beforeEach(() => mocks.askAnalyst.mockReset())
+  beforeEach(() => { mocks.askAnalyst.mockReset(); mocks.checkAiAvailability.mockReset().mockResolvedValue(true) })
+
+  it("checks the platform pause before showing the Analyst form", async () => {
+    mocks.checkAiAvailability.mockResolvedValue(false)
+    renderPage()
+    expect(await screen.findByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
+    expect(mocks.askAnalyst).not.toHaveBeenCalled()
+  })
+
+  it("fails closed when the availability check cannot be completed", async () => {
+    mocks.checkAiAvailability.mockRejectedValue(new Error("offline"))
+    renderPage()
+    expect(await screen.findByText(/AI availability could not be checked/i)).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
+  })
 
   it("shows a clear paused state and disables AI requests when the platform kill switch is active", async () => {
     const user = userEvent.setup()
