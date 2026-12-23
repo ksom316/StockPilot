@@ -74,8 +74,8 @@ export function buildNavGroups(enabledModules: readonly OptionalModule[], role: 
       label: "Intelligence",
       items: [
         ...(has("smart_insights") && roleIn(smartInsightsRoles) ? [{ label: "Smart Inventory", to: "/inventory/insights", icon: Lightbulb }] : []),
-        ...(has("smart_insights") && roleIn(managerRoles) ? [{ label: "Opportunities", to: "/opportunities", icon: Target }] : []),
-        ...(has("ai_analyst") && roleIn(managerRoles) ? [{ label: "AI Analyst", to: "/analyst", icon: Sparkles }] : []),
+        ...(roleIn(managerRoles) ? [{ label: "Opportunities", to: "/opportunities", icon: Target }] : []),
+        ...(roleIn(managerRoles) ? [{ label: "AI Analyst", to: "/analyst", icon: Sparkles }] : []),
       ],
     },
     {
