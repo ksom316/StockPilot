@@ -48,7 +48,7 @@ function timeoutError(stage: StageTimeoutError) {
     : new AnalystError(504, "INTERNAL_ERROR", "The Opportunity Advisor request timed out.")
 }
 
-export function createOpportunityAdvisorHandler(dependencies: AdvisorDependencies, allowedOrigins: Set<string>, timeoutOptions: { requestDeadlineMs?: number; cleanupTimeoutMs?: number; stageTimeouts?: Partial<Record<StageName, number>> } = {}) {
+export function createOpportunityAdvisorHandler(dependencies: AdvisorDependencies, allowedOrigins: Set<string>, timeoutOptions: { enabled?: boolean; requestDeadlineMs?: number; cleanupTimeoutMs?: number; stageTimeouts?: Partial<Record<StageName, number>> } = {}) {
   const requestDeadlineMs = timeoutOptions.requestDeadlineMs ?? REQUEST_DEADLINE_MS
   const cleanupTimeoutMs = timeoutOptions.cleanupTimeoutMs ?? CLEANUP_TIMEOUT_MS
   const stageTimeouts = { ...STAGE_TIMEOUTS, ...timeoutOptions.stageTimeouts }
@@ -101,6 +101,7 @@ export function createOpportunityAdvisorHandler(dependencies: AdvisorDependencie
         throw new AnalystError(400, "INVALID_REQUEST", "Request body must be valid JSON.")
       }
       const input = parseAdvisorRequest(body); const authToken = token(request); userId = await runStage("authentication", (signal) => dependencies.authenticate(authToken, signal))
+      if (timeoutOptions.enabled !== true) throw new AnalystError(503, "FEATURE_DISABLED", "AI features are temporarily paused by the Basis team.")
       const context = validateOpportunityContext(await runStage("opportunities_rpc", (signal) => dependencies.getOpportunities(authToken, input.businessId, signal)))
       if (input.signalId && !signalById(context, input.signalId)) throw new AnalystError(400, "INVALID_REQUEST", "signalId is not present in deterministic opportunities.")
       if (input.signalIds?.some((id) => !signalById(context, id))) throw new AnalystError(400, "INVALID_REQUEST", "signalIds must be present in deterministic opportunities.")
