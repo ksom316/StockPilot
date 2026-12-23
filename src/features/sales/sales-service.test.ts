@@ -24,6 +24,7 @@ describe("sales service", () => {
     query.select.mockReturnValue({ eq: query.eq })
     query.eq.mockReturnValue({ eq: query.eq, order: query.order, maybeSingle: query.maybeSingle })
     query.order.mockReturnValue({ range: query.range })
+    query.order.mockReturnValue({ range: query.range })
   })
 
   it("scopes history to the active business and maps snapshot item search data", async () => {
@@ -34,8 +35,18 @@ describe("sales service", () => {
     expect(query.eq).toHaveBeenCalledWith("business_id", "business-1")
     expect(query.order).toHaveBeenCalledWith("sold_at", { ascending: false })
     expect(query.range).toHaveBeenCalledWith(0, 999)
+    expect(query.range).toHaveBeenCalledWith(0, 999)
     expect(result[0]).toMatchObject({ saleReference: "SALE-000001", customerNameSnapshot: "Avery Example", itemCount: 1, total: "106.5122", items: [{ productName: "Phone Case", productSku: "CASE-01" }] })
     expect(query.select.mock.calls[0][0]).not.toMatch(/customer_(?:phone|email|note)/i)
+  })
+
+  it("loads all pages when a business has more than the API row limit", async () => {
+    const firstPage = Array.from({ length: 1000 }, (_, index) => ({ ...sale, id: `sale-${index}` }))
+    query.range.mockResolvedValueOnce({ data: firstPage, error: null }).mockResolvedValueOnce({ data: [sale], error: null })
+    const result = await fetchSales("business-1")
+    expect(result).toHaveLength(1001)
+    expect(query.range).toHaveBeenNthCalledWith(1, 0, 999)
+    expect(query.range).toHaveBeenNthCalledWith(2, 1000, 1999)
   })
 
   it("loads all pages when a business has more than the API row limit", async () => {
