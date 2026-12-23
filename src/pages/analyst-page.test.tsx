@@ -21,7 +21,7 @@ function renderPage(enabledModules: Array<"sales" | "purchasing" | "expenses" | 
 }
 
 function AnalystWorkspace({ id }: { id: string }) {
-  return <MemoryRouter><TestBusinessProvider value={createBusinessValue({ business: { ...testBusiness, id }, role: "owner", enabledModules: ["sales", "expenses"] })}><AnalystPage /></TestBusinessProvider></MemoryRouter>
+  return <MemoryRouter><TestBusinessProvider value={createBusinessValue({ business: { ...testBusiness, id }, role: "owner", enabledModules: ["sales", "expenses", "ai_analyst"] })}><AnalystPage /></TestBusinessProvider></MemoryRouter>
 }
 
 describe("AnalystPage", () => {
@@ -43,8 +43,15 @@ describe("AnalystPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("shows a paused state immediately when the workspace module is disabled", () => {\n    renderPage([])\n    expect(screen.getByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()\n    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()\n    expect(mocks.askAnalyst).not.toHaveBeenCalled()\n  })\n\n  it("shows the initial state and starter questions only for enabled modules", () => {
-    renderPage(["sales"])
+  it("shows a paused state immediately when the workspace module is disabled", () => {
+    renderPage([])
+    expect(screen.getByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
+    expect(mocks.askAnalyst).not.toHaveBeenCalled()
+  })
+
+  it("shows the initial state and starter questions only for enabled modules", () => {
+    renderPage(["sales", "ai_analyst"])
     expect(screen.getByRole("heading", { name: /ask about your business/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /how did recorded sales/i })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /purchase receipts/i })).not.toBeInTheDocument()
