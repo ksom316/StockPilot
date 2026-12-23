@@ -16,7 +16,7 @@ const answer = {
   suggestedQuestions: ["How did Recorded Sales perform in this period?"],
 }
 
-function renderPage(enabledModules: Array<"sales" | "purchasing" | "expenses" | "smart_insights"> = ["sales", "expenses"]) {
+function renderPage(enabledModules: Array<"sales" | "purchasing" | "expenses" | "smart_insights" | "ai_analyst"> = ["sales", "expenses", "ai_analyst"]) {
   return render(<MemoryRouter><TestBusinessProvider value={createBusinessValue({ business: testBusiness, role: "owner", enabledModules })}><AnalystPage /></TestBusinessProvider></MemoryRouter>)
 }
 
