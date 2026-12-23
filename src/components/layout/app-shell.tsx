@@ -100,7 +100,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <aside
-        className={`hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out lg:flex ${collapsed ? "w-[76px]" : "w-64"}`}
+        className={`sticky top-0 hidden h-dvh max-h-dvh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out lg:flex ${collapsed ? "w-[76px]" : "w-64"}`}
       >
         <div className={`flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4 ${collapsed ? "justify-center px-0" : ""}`}>
           <div className="flex min-w-0 items-center gap-2.5">
