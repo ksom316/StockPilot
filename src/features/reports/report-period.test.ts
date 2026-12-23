@@ -8,9 +8,9 @@ describe("report periods", () => {
     expect(getReportDateRange("last_month", "UTC", now)).toEqual({ startDate: "2026-08-01", endDate: "2026-08-31" })
     expect(getReportDateRange("this_week", "UTC", now)).toEqual({ startDate: "2026-09-21", endDate: "2026-09-23" })
   })
-  it("rejects unordered, future, and oversized custom ranges", () => {
+  it("rejects unordered and future custom ranges while accepting multi-year history", () => {
     expect(getReportDateRange("custom", "UTC", now, "2026-09-24", "2026-09-23")).toBeNull()
     expect(getReportDateRange("custom", "UTC", now, "2026-09-01", "2026-09-24")).toBeNull()
-    expect(getReportDateRange("custom", "UTC", now, "2025-01-01", "2026-09-23")).toBeNull()
+    expect(getReportDateRange("custom", "UTC", now, "2021-09-23", "2026-09-23")).toEqual({ startDate: "2021-09-23", endDate: "2026-09-23" })
   })
 })
