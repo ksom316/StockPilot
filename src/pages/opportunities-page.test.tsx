@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { TestBusinessProvider, createBusinessValue, testBusiness } from "@/test/auth-test-utils"
 
-const mocks = vi.hoisted(() => ({ getAdvice: vi.fn(), useSnapshot: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getAdvice: vi.fn(), useSnapshot: vi.fn(), checkAiAvailability: vi.fn() }))
 vi.mock("@/features/opportunities/opportunity-service", () => ({ getOpportunityAdvice: mocks.getAdvice }))
+vi.mock("@/features/analyst/analyst-service", () => ({ checkAiAvailability: mocks.checkAiAvailability }))
 vi.mock("@/features/opportunities/opportunity-queries", () => ({ useOpportunitySnapshot: mocks.useSnapshot }))
 import { OpportunitiesPage } from "./opportunities-page"
 import { OpportunityDataError } from "@/features/opportunities/opportunity-types"
@@ -15,7 +16,23 @@ const data = { schemaVersion: 1 as const, module: "smart_insights" as const, dis
 function renderPage(role: "owner" | "manager" | "employee" | "cashier" = "owner") { return render(<TestBusinessProvider value={createBusinessValue({ business: testBusiness, role, enabledModules: ["smart_insights"] })}><OpportunitiesPage /></TestBusinessProvider>) }
 
 describe("OpportunitiesPage", () => {
-  beforeEach(() => { mocks.getAdvice.mockReset(); mocks.useSnapshot.mockReturnValue({ data, isLoading: false, isError: false, refetch: vi.fn() }) })
+  beforeEach(() => { mocks.getAdvice.mockReset(); mocks.checkAiAvailability.mockReset().mockResolvedValue(true); mocks.useSnapshot.mockReturnValue({ data, isLoading: false, isError: false, refetch: vi.fn() }) })
+  it("shows the global pause immediately on page load and disables both AI actions", async () => {
+    mocks.checkAiAvailability.mockResolvedValue(false)
+    renderPage()
+    expect(await screen.findByText(/AI features are temporarily paused/i)).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Explain this signal" }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    expect(screen.getByRole("button", { name: "Explain All Signals" })).toBeDisabled()
+    expect(mocks.getAdvice).not.toHaveBeenCalled()
+    expect(screen.getAllByRole("article")).toHaveLength(2)
+  })
+  it("fails closed when platform AI availability cannot be checked", async () => {
+    mocks.checkAiAvailability.mockRejectedValue(new Error("offline"))
+    renderPage()
+    expect(await screen.findByText(/AI availability could not be checked/i)).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Explain this signal" }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    expect(mocks.getAdvice).not.toHaveBeenCalled()
+  })
   it("renders deterministic signals and does not call AI on load", () => { renderPage(); expect(screen.getByRole("heading", { name: "Business Opportunities" })).toBeInTheDocument(); expect(screen.getAllByText("HIGH priority")).toHaveLength(2); expect(screen.getAllByText("6.000")).toHaveLength(2); expect(mocks.getAdvice).not.toHaveBeenCalled() })
   it("calls Explain All only after an explicit click and prevents duplicate submission", async () => { const user = userEvent.setup(); mocks.getAdvice.mockImplementation(() => new Promise(() => undefined)); renderPage(); await user.click(screen.getByRole("button", { name: "Explain All Signals" })); expect(mocks.getAdvice).toHaveBeenCalledWith({ businessId: "business-1", signalIds: [signal.signalId, signalB.signalId] }); expect(screen.getByRole("button", { name: /preparing guidance/i })).toBeDisabled(); await user.click(screen.getByRole("button", { name: /preparing guidance/i })); expect(mocks.getAdvice).toHaveBeenCalledTimes(1) })
   it("disables both AI actions and keeps deterministic opportunities visible when the feature is disabled", async () => {
