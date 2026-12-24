@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -46,6 +46,7 @@ select is((select count(*) from public.production_batches where business_id='100
 select is((select count(*) from public.inventory_movements where source_type='production' and business_id='10000000-0000-0000-0000-000000000901'),9::bigint,'each batch records ingredient and finished-product movements');
 select is(public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb,'first batch','50000000-0000-0000-0000-000000000901'),(select id from public.production_batches where request_id='50000000-0000-0000-0000-000000000901'),'retry with the same request key returns the original batch');
 select is((select current_quantity from public.products where id='30000000-0000-0000-0000-000000000902'),1934.000::numeric,'retry does not deduct ingredient stock twice');
+select throws_ok($test$select public.record_production(current_setting('test.recipe_id')::uuid,11,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb,'different payload','50000000-0000-0000-0000-000000000901')$test$,'23505',null,'a request key cannot be reused for different production details');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000902","role":"authenticated"}',true);
