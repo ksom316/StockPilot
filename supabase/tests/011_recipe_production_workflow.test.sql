@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -34,9 +34,9 @@ select set_config('test.recipe_id',public.save_recipe(
 '30000000-0000-0000-0000-000000000901','estimate',
 '[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_per_serving":2},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_per_serving":1}]'::jsonb
 )::text,true);
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb,'first batch')$$,'authorized member can record production');
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":22},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":11}]'::jsonb,'second batch')$$,'second production sample is recorded');
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":24},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":12}]'::jsonb,'third batch')$$,'third production sample is recorded');
+select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb ,'first batch','50000000-0000-0000-0000-000000000901')$,'authorized member can record production');
+select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":22},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":11}]'::jsonb ,'second batch','50000000-0000-0000-0000-000000000902')$,'second production sample is recorded');
+select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":24},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":12}]'::jsonb ,'third batch','50000000-0000-0000-0000-000000000903')$,'third production sample is recorded');
 reset role;
 
 select is((select current_quantity from public.products where id='30000000-0000-0000-0000-000000000902'),1934.000::numeric,'actual ingredient quantities are deducted from inventory');
@@ -44,10 +44,12 @@ select is((select current_quantity from public.products where id='30000000-0000-
 select is((select current_quantity from public.products where id='30000000-0000-0000-0000-000000000901'),30.000::numeric,'finished portions are added to inventory');
 select is((select count(*) from public.production_batches where business_id='10000000-0000-0000-0000-000000000901'),3::bigint,'each cooking session is retained as a batch');
 select is((select count(*) from public.inventory_movements where source_type='production' and business_id='10000000-0000-0000-0000-000000000901'),9::bigint,'each batch records ingredient and finished-product movements');
+select is(public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb,'first batch','50000000-0000-0000-0000-000000000901'),(select id from public.production_batches where request_id='50000000-0000-0000-0000-000000000901'),'retry with the same request key returns the original batch');
+select is((select current_quantity from public.products where id='30000000-0000-0000-0000-000000000902'),1934.000::numeric,'retry does not deduct ingredient stock twice');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000902","role":"authenticated"}',true);
-select throws_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,1,'[]'::jsonb)$$,'42501',null,'another business owner cannot record production for this recipe');
+select throws_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,1,'[]'::jsonb,'tenant test','50000000-0000-0000-0000-000000000904')$,'42501',null,'another business owner cannot record production for this recipe');
 reset role;
 
 set local role authenticated;
