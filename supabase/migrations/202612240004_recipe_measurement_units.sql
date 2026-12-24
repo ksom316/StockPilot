@@ -141,3 +141,76 @@ begin
     update public.recipe_ingredients set dismissed_sample_count=n where id=p_recipe_ingredient_id;
   end if;
 end $$;
+
+-- Production usage is always stored in inventory base units; keep the entered amount too.
+alter table public.production_batch_ingredients
+  add column if not exists measured_quantity numeric(18,3),
+  add column if not exists measurement_unit text,
+  add column if not exists measurement_accuracy text not null default 'exact'
+    check (measurement_accuracy in ('exact','estimated'));
+
+create or replace function public.record_production(p_recipe_id uuid,p_portions numeric,p_ingredients jsonb,p_notes text,p_request_id uuid)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); b uuid; role public.business_role; output_id uuid; batch uuid; expected integer;
+item record; output_product public.products%rowtype; payload jsonb; existing_payload jsonb; clean_notes text;
+begin
+  if actor is null or auth.role()<>'authenticated' then raise exception 'Authentication required' using errcode='42501'; end if;
+  if p_request_id is null or p_portions is null or p_portions<=0 or p_portions<>round(p_portions,3)
+     or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid production details' using errcode='22023'; end if;
+  clean_notes:=nullif(btrim(p_notes),'');
+  payload:=jsonb_build_object('recipe_id',p_recipe_id,'portions',p_portions,'ingredients',p_ingredients,'notes',clean_notes);
+  select business_id,product_id into b,output_id from public.recipes where id=p_recipe_id;
+  role:=private.active_business_role(b);
+  if b is null or role not in('owner','manager','employee') then raise exception 'Recipe unavailable' using errcode='42501'; end if;
+  select id,request_payload into batch,existing_payload from public.production_batches where business_id=b and request_id=p_request_id;
+  if found then if existing_payload is distinct from payload then raise exception 'This request key was already used for different production details' using errcode='23505'; end if; return batch; end if;
+  if not exists(select 1 from public.recipes where id=p_recipe_id and is_active)
+     or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then
+    raise exception 'Recipe unavailable or module disabled' using errcode='42501';
+  end if;
+  select count(*) into expected from public.recipe_ingredients where business_id=b and recipe_id=p_recipe_id;
+  if expected=0 or jsonb_array_length(p_ingredients)<>expected then raise exception 'Enter actual usage for every recipe ingredient' using errcode='22023'; end if;
+  if exists(select 1 from jsonb_array_elements(p_ingredients) x group by (x->>'ingredient_product_id')::uuid having count(*)>1) then raise exception 'Duplicate production ingredients' using errcode='22023'; end if;
+  if exists(select 1 from jsonb_array_elements(p_ingredients) x where coalesce((x->>'quantity_used')::numeric,0)<=0
+       or (x->>'quantity_used')::numeric<>round((x->>'quantity_used')::numeric,3)
+       or coalesce((x->>'measured_quantity')::numeric,0)<=0
+       or coalesce(x->>'measurement_accuracy','') not in ('exact','estimated')) then
+    raise exception 'Use positive quantities with up to 3 decimals' using errcode='22023';
+  end if;
+  if exists(select 1 from public.recipe_ingredients i where i.recipe_id=p_recipe_id and not exists(select 1 from jsonb_array_elements(p_ingredients) x where (x->>'ingredient_product_id')::uuid=i.ingredient_product_id))
+     or exists(select 1 from jsonb_array_elements(p_ingredients) x where not exists(select 1 from public.recipe_ingredients i where i.recipe_id=p_recipe_id and i.ingredient_product_id=(x->>'ingredient_product_id')::uuid)) then
+    raise exception 'Production ingredients do not match recipe' using errcode='22023';
+  end if;
+  perform p.id from public.products p where p.business_id=b and (p.id=output_id or p.id in(select (x->>'ingredient_product_id')::uuid from jsonb_array_elements(p_ingredients) x)) order by p.id for update;
+  select * into output_product from public.products where id=output_id and business_id=b and is_active;
+  if not found then raise exception 'Finished product inactive' using errcode='42501'; end if;
+  insert into public.production_batches(business_id,request_id,request_payload,recipe_id,portions_produced,notes,created_by)
+  values(b,p_request_id,payload,p_recipe_id,p_portions,clean_notes,actor)
+  on conflict(business_id,request_id) do nothing returning id into batch;
+  if batch is null then
+    select id,request_payload into batch,existing_payload from public.production_batches where business_id=b and request_id=p_request_id;
+    if existing_payload is distinct from payload then raise exception 'This request key was already used for different production details' using errcode='23505'; end if;
+    return batch;
+  end if;
+  if exists(select 1 from public.products p join jsonb_array_elements(p_ingredients) x on p.id=(x->>'ingredient_product_id')::uuid
+    where p.business_id=b and (not p.is_active or p.current_quantity<(x->>'quantity_used')::numeric)) then
+    raise exception 'Insufficient ingredient stock' using errcode='23514';
+  end if;
+  insert into public.production_batch_ingredients(business_id,batch_id,ingredient_product_id,quantity_used,measured_quantity,measurement_unit,measurement_accuracy)
+  select b,batch,(x->>'ingredient_product_id')::uuid,(x->>'quantity_used')::numeric(18,3),
+         (x->>'measured_quantity')::numeric(18,3),x->>'measurement_unit',x->>'measurement_accuracy'
+  from jsonb_array_elements(p_ingredients) x;
+  for item in select p.id,p.name,p.current_quantity,(x->>'quantity_used')::numeric(18,3) qty
+    from public.products p join jsonb_array_elements(p_ingredients) x on p.id=(x->>'ingredient_product_id')::uuid
+    where p.business_id=b order by p.id loop
+    update public.products set current_quantity=item.current_quantity-item.qty where id=item.id;
+    insert into public.inventory_movements(business_id,product_id,movement_type,quantity,quantity_before,quantity_after,reason,actor_user_id,source_type,source_reference)
+    values(b,item.id,'stock_out',-item.qty,item.current_quantity,item.current_quantity-item.qty,'Ingredients used in production',actor,'production',batch);
+  end loop;
+  update public.products set current_quantity=current_quantity+p_portions where id=output_id;
+  insert into public.inventory_movements(business_id,product_id,movement_type,quantity,quantity_before,quantity_after,reason,actor_user_id,source_type,source_reference)
+  values(b,output_id,'stock_in',p_portions,output_product.current_quantity,output_product.current_quantity+p_portions,'Finished portions produced',actor,'production',batch);
+  return batch;
+end $$;
+revoke all on function public.record_production(uuid,numeric,jsonb,text,uuid) from public,anon,authenticated;
+grant execute on function public.record_production(uuid,numeric,jsonb,text,uuid) to authenticated;
