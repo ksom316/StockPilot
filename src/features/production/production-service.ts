@@ -49,8 +49,8 @@ export async function saveRecipe(productId: string, mode: "exact" | "estimate", 
   if (error) throw new Error(error.message.includes("Production module disabled") ? "Enable Recipes & Ingredient Tracking in Settings first." : "We couldn't save this recipe. Check the ingredients and try again.")
 }
 
-export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string }>, notes: string) {
-  const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null })
+export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string }>, notes: string, requestId: string) {
+  const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
 
