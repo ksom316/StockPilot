@@ -35,8 +35,11 @@ if actor is null or auth.role()<>'authenticated' then raise exception 'Authentic
 if p_request_id is null or p_portions is null or p_portions<=0 or p_portions<>round(p_portions,3) or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid production details' using errcode='22023'; end if;
 clean_notes:=nullif(btrim(p_notes),'');
 payload_hash:=md5(jsonb_build_object('recipe_id',p_recipe_id,'portions',p_portions,'ingredients',p_ingredients,'notes',clean_notes)::text);
-select business_id,product_id into b,output_id from public.recipes where id=p_recipe_id and is_active; r:=private.active_business_role(b);
-if b is null or r not in('owner','manager','employee') or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then raise exception 'Recipe unavailable or module disabled' using errcode='42501'; end if;
+select business_id,product_id into b,output_id from public.recipes where id=p_recipe_id; r:=private.active_business_role(b);
+if b is null or r not in('owner','manager','employee') then raise exception 'Recipe unavailable' using errcode='42501'; end if;
+select id,request_payload_hash into batch,existing_hash from public.production_batches where business_id=b and request_id=p_request_id;
+if found then if existing_hash is distinct from payload_hash then raise exception 'This request key was already used for different production details' using errcode='23505'; end if; return batch; end if;
+if not exists(select 1 from public.recipes where id=p_recipe_id and is_active) or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then raise exception 'Recipe unavailable or module disabled' using errcode='42501'; end if;
 select count(*) into expected from public.recipe_ingredients where business_id=b and recipe_id=p_recipe_id;
 if expected=0 or jsonb_array_length(p_ingredients)<>expected then raise exception 'Enter actual usage for every recipe ingredient' using errcode='22023'; end if;
 if exists(select 1 from jsonb_array_elements(p_ingredients) x group by (x->>'ingredient_product_id')::uuid having count(*)>1) then raise exception 'Duplicate production ingredients' using errcode='22023'; end if;
