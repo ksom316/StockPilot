@@ -1,0 +1,13 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(8);
+select has_table('public','recipe_ingredient_measurements','recipe ingredients support recipe-specific units and conversions');
+select has_column('public','recipe_ingredient_measurements','base_units_per_recipe_unit','conversion factor is stored');
+select has_column('public','recipe_ingredient_measurements','conversion_accuracy','conversion accuracy is stored');
+select has_column('public','production_batch_ingredients','measured_quantity','entered quantity is retained for history');
+select has_column('public','production_batch_ingredients','measurement_unit','entered measurement unit is retained');
+select has_column('public','production_batch_ingredients','measurement_accuracy','actual or estimated measurement is identified');
+select ok(has_function_privilege('authenticated','public.save_recipe_measurements(uuid,jsonb)','EXECUTE'),'authenticated users can save authorized recipe measurements');
+select ok(not has_function_privilege('anon','public.save_recipe_measurements(uuid,jsonb)','EXECUTE'),'anonymous users cannot save recipe measurements');
+select * from finish();
+rollback;
