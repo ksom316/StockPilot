@@ -58,7 +58,7 @@ export async function saveRecipe(productId: string, mode: "exact" | "estimate", 
   if (measurementError) throw new Error("Recipe saved, but measurement conversions could not be saved. Please try again.")
 }
 
-export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string }>, notes: string, requestId: string) {
+export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
   const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
