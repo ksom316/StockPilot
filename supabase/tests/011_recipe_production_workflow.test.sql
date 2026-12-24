@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(12);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -20,7 +20,7 @@ values
 ('30000000-0000-0000-0000-000000000901','10000000-0000-0000-0000-000000000901','Jollof Rice','JOLLOF','portion','portion',1),
 ('30000000-0000-0000-0000-000000000902','10000000-0000-0000-0000-000000000901','Rice','RICE','g','kg',1000),
 ('30000000-0000-0000-0000-000000000903','10000000-0000-0000-0000-000000000901','Tomato Paste','TOMATO','g','kg',1000),
-('30000000-0000-0000-0000-000000000904','10000000-0000-0000-0000/000000000902','Other Tenant Product','OTHER','g','g',1);
+('30000000-0000-0000-0000-000000000904','10000000-0000-0000-0000-000000000902','Other Tenant Product','OTHER','g','g',1);
 
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
