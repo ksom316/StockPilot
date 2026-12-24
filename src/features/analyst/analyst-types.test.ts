@@ -7,6 +7,11 @@ describe("AI Analyst error messages", () => {
     expect(analystErrorMessage("AI_ANALYST_DISABLED", 503)).toMatch(/business data is safe/i)
   })
 
+  it("treats the Edge Function FEATURE_DISABLED code as a platform pause", () => {
+    expect(analystErrorMessage("FEATURE_DISABLED", 503)).toMatch(/temporarily paused by the Basis team/i)
+    expect(analystErrorMessage("FEATURE_DISABLED", 503)).toMatch(/business data is not affected/i)
+  })
+
   it.each([
     ["ACCESS_DENIED", 403, /unavailable for this workspace or your role/i],
     ["RATE_LIMITED", 429, /request limits have been reached/i],

@@ -19,8 +19,8 @@ describe("AI Analyst workspace navigation", () => {
     expect(screen.queryByRole("link", { name: "AI Analyst" })).not.toBeInTheDocument()
   })
 
-  it("keeps AI Analyst visible when the module is disabled", () => {
+  it("keeps AI Analyst visible when the module is disabled so the page can explain its paused state", () => {
     renderShell("owner", false)
-    expect(screen.queryByRole("link", { name: "AI Analyst" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "AI Analyst" })).toHaveAttribute("href", "/analyst")
   })
 })

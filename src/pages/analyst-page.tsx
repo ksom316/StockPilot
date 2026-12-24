@@ -69,7 +69,15 @@ export function AnalystPage() {
       const response = await askAnalyst({ businessId: requestedBusinessId, period, question: trimmed, ...(period === "CUSTOM" ? { startDate: customStart, endDate: customEnd } : {}) })
       if (currentRequest === requestId.current && business?.id === requestedBusinessId) setResult(response)
     } catch (cause) {
-      if (currentRequest === requestId.current && business?.id === requestedBusinessId) setError(cause instanceof AnalystDataError ? new AnalystDataError(analystErrorMessage(cause.code, cause.status), cause.code, cause.status) : new AnalystDataError(analystErrorMessage()))
+      if (currentRequest === requestId.current && business?.id === requestedBusinessId) {
+        if (cause instanceof AnalystDataError && ["AI_ANALYST_DISABLED", "FEATURE_DISABLED"].includes(cause.code ?? "")) {
+          setPlatformAiEnabled(false)
+          setError(null)
+          setResult(null)
+        } else {
+          setError(cause instanceof AnalystDataError ? new AnalystDataError(analystErrorMessage(cause.code, cause.status), cause.code, cause.status) : new AnalystDataError(analystErrorMessage()))
+        }
+      }
     } finally {
       if (currentRequest === requestId.current) setIsPending(false)
     }
