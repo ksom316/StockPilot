@@ -1,12 +1,58 @@
 import { supabase } from "@/lib/supabase"
 import type { ProductionSuggestion, Recipe, RecipeIngredientInput } from "@/features/production/production-types"
-function client() { if (!supabase) throw new Error("Production is not configured."); return supabase }
-export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
- const {data,error}=await client().from("recipes").select("id,product_id,quantity_mode,products!inner(name,base_unit),recipe_ingredients(id,ingredient_product_id,quantity_per_serving,ingredient:products!recipe_ingredients_ingredient_product_id_fkey(name,base_unit,current_quantity))").eq("business_id",businessId).eq("is_active",true).order("created_at",{ascending:false})
- if(error) throw new Error("We couldn't load recipes. Please try again.")
- return (data??[]).map((row:any)=>({id:row.id,productId:row.product_id,productName:row.products.name,baseUnit:row.products.base_unit,quantityMode:row.quantity_mode,ingredients:(row.recipe_ingredients??[]).map((item:any)=>({id:item.id,ingredientProductId:item.ingredient_product_id,ingredientName:item.ingredient.name,baseUnit:item.ingredient.base_unit,quantityPerServing:String(item.quantity_per_serving),currentQuantity:String(item.ingredient.current_quantity)}))}))
+
+function client() {
+  if (!supabase) throw new Error("Production is not configured.")
+  return supabase
 }
-export async function saveRecipe(productId:string,mode:"exact"|"estimate",ingredients:RecipeIngredientInput[]){const {error}=await client().rpc("save_recipe",{p_product_id:productId,p_quantity_mode:mode,p_ingredients:ingredients});if(error)throw new Error(error.message.includes("Production module disabled")?"Enable Recipes & Ingredient Tracking in Settings first.":"We couldn't save this recipe. Check the ingredients and try again.")}
-export async function recordProduction(recipeId:string,portions:string,ingredients:Array<{ingredient_product_id:string;quantity_used:string}>,notes:string){const {error}=await client().rpc("record_production",{p_recipe_id:recipeId,p_portions:portions,p_ingredients:ingredients,p_notes:notes||null});if(error)throw new Error(error.message.includes("Insufficient ingredient stock")?"There isn't enough ingredient stock for this cooking session.":"We couldn't record this cooking session. Check the quantities and try again.")}
-export async function fetchSuggestions(businessId:string):Promise<ProductionSuggestion[]>{const {data,error}=await client().rpc("get_recipe_estimate_suggestions",{p_business_id:businessId});if(error)throw new Error("We couldn't load estimate suggestions.");return(data??[]).map((r:any)=>({recipeId:r.recipe_id,recipeIngredientId:r.recipe_ingredient_id,ingredientProductId:r.ingredient_product_id,productName:r.product_name,ingredientName:r.ingredient_name,baseUnit:r.base_unit,currentQuantity:String(r.current_quantity),suggestedQuantity:String(r.suggested_quantity),samples:r.samples}))}
-export async function reviewSuggestion(id:string,accept:boolean){const {error}=await client().rpc("review_recipe_estimate_suggestion",{p_recipe_ingredient_id:id,p_accept:accept});if(error)throw new Error("We couldn't update this estimate. Refresh and try again.")}
+
+export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
+  const db = client()
+  const { data, error } = await db.from("recipes")
+    .select("id, product_id, quantity_mode, products!inner(name, base_unit), recipe_ingredients(id, ingredient_product_id, quantity_per_serving)")
+    .eq("business_id", businessId).eq("is_active", true).order("created_at", { ascending: false })
+  if (error) throw new Error("We couldn't load recipes. Please try again.")
+  const rows = data ?? []
+  const ingredientIds = [...new Set(rows.flatMap((row: any) => (row.recipe_ingredients ?? []).map((item: any) => item.ingredient_product_id)))]
+  const { data: ingredientProducts, error: ingredientError } = ingredientIds.length
+    ? await db.from("products").select("id, name, base_unit, current_quantity").eq("business_id", businessId).in("id", ingredientIds)
+    : { data: [], error: null }
+  if (ingredientError) throw new Error("We couldn't load recipe ingredients. Please try again.")
+  const ingredientMap = new Map((ingredientProducts ?? []).map((item: any) => [item.id, item]))
+  return rows.map((row: any) => ({
+    id: row.id,
+    productId: row.product_id,
+    productName: row.products.name,
+    baseUnit: row.products.base_unit,
+    quantityMode: row.quantity_mode,
+    ingredients: (row.recipe_ingredients ?? []).flatMap((item: any) => {
+      const product = ingredientMap.get(item.ingredient_product_id)
+      return product ? [{ id: item.id, ingredientProductId: item.ingredient_product_id, ingredientName: product.name, baseUnit: product.base_unit, quantityPerServing: String(item.quantity_per_serving), currentQuantity: String(product.current_quantity) }] : []
+    }),
+  }))
+}
+
+export async function saveRecipe(productId: string, mode: "exact" | "estimate", ingredients: RecipeIngredientInput[]) {
+  const { error } = await client().rpc("save_recipe", { p_product_id: productId, p_quantity_mode: mode, p_ingredients: ingredients })
+  if (error) throw new Error(error.message.includes("Production module disabled") ? "Enable Recipes & Ingredient Tracking in Settings first." : "We couldn't save this recipe. Check the ingredients and try again.")
+}
+
+export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string }>, notes: string) {
+  const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null })
+  if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
+}
+
+export async function fetchSuggestions(businessId: string): Promise<ProductionSuggestion[]> {
+  const { data, error } = await client().rpc("get_recipe_estimate_suggestions", { p_business_id: businessId })
+  if (error) throw new Error("We couldn't load estimate suggestions.")
+  return (data ?? []).map((row: any) => ({
+    recipeId: row.recipe_id, recipeIngredientId: row.recipe_ingredient_id, ingredientProductId: row.ingredient_product_id,
+    productName: row.product_name, ingredientName: row.ingredient_name, baseUnit: row.base_unit,
+    currentQuantity: String(row.current_quantity), suggestedQuantity: String(row.suggested_quantity), samples: row.samples,
+  }))
+}
+
+export async function reviewSuggestion(id: string, accept: boolean) {
+  const { error } = await client().rpc("review_recipe_estimate_suggestion", { p_recipe_ingredient_id: id, p_accept: accept })
+  if (error) throw new Error("We couldn't update this estimate. Refresh and try again.")
+}
