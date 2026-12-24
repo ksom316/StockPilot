@@ -34,9 +34,9 @@ select set_config('test.recipe_id',public.save_recipe(
 '30000000-0000-0000-0000-000000000901','estimate',
 '[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_per_serving":2},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_per_serving":1}]'::jsonb
 )::text,true);
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb ,'first batch','50000000-0000-0000-0000-000000000901')$,'authorized member can record production');
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":22},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":11}]'::jsonb ,'second batch','50000000-0000-0000-0000-000000000902')$,'second production sample is recorded');
-select lives_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":24},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":12}]'::jsonb ,'third batch','50000000-0000-0000-0000-000000000903')$,'third production sample is recorded');
+select lives_ok($test$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":20},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":10}]'::jsonb,'first batch','50000000-0000-0000-0000-000000000901')$test$,'authorized member can record production');
+select lives_ok($test$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":22},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":11}]'::jsonb,'second batch','50000000-0000-0000-0000-000000000902')$test$,'second production sample is recorded');
+select lives_ok($test$select public.record_production(current_setting('test.recipe_id')::uuid,10,'[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":24},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":12}]'::jsonb,'third batch','50000000-0000-0000-0000-000000000903')$test$,'third production sample is recorded');
 reset role;
 
 select is((select current_quantity from public.products where id='30000000-0000-0000-0000-000000000902'),1934.000::numeric,'actual ingredient quantities are deducted from inventory');
@@ -49,7 +49,7 @@ select is((select current_quantity from public.products where id='30000000-0000-
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000902","role":"authenticated"}',true);
-select throws_ok($$select public.record_production(current_setting('test.recipe_id')::uuid,1,'[]'::jsonb,'tenant test','50000000-0000-0000-0000-000000000904')$,'42501',null,'another business owner cannot record production for this recipe');
+select throws_ok($test$select public.record_production(current_setting('test.recipe_id')::uuid,1,'[]'::jsonb,'tenant test','50000000-0000-0000-0000-000000000904')$test$,'42501',null,'another business owner cannot record production for this recipe');
 reset role;
 
 set local role authenticated;
