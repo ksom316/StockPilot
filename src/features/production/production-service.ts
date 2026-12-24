@@ -97,7 +97,7 @@ export async function fetchProductionHistory(businessId: string) {
   if (finishedError) throw new Error("We couldn't load cooking history.")
   const batchIds = batches.map((batch: any) => batch.id)
   const { data: usedRows, error: usedError } = batchIds.length
-    ? await db.from("production_batch_ingredients").select("batch_id, ingredient_product_id, quantity_used").eq("business_id", businessId).in("batch_id", batchIds)
+    ? await db.from("production_batch_ingredients").select("batch_id, ingredient_product_id, quantity_used, measured_quantity, measurement_unit, measurement_accuracy").eq("business_id", businessId).in("batch_id", batchIds)
     : { data: [], error: null }
   if (usedError) throw new Error("We couldn't load cooking history.")
   const ingredientIds = [...new Set((usedRows ?? []).map((item: any) => item.ingredient_product_id))]
@@ -119,7 +119,7 @@ export async function fetchProductionHistory(businessId: string) {
     producedAt: batch.produced_at,
     ingredients: (usedRows ?? []).filter((item: any) => item.batch_id === batch.id).flatMap((item: any) => {
       const product = ingredientMap.get(item.ingredient_product_id)
-      return product ? [{ name: product.name, quantityUsed: String(item.quantity_used), baseUnit: product.baseUnit }] : []
+      return product ? [{ name: product.name, quantityUsed: String(item.quantity_used), baseUnit: product.baseUnit, measuredQuantity: item.measured_quantity == null ? null : String(item.measured_quantity), measurementUnit: item.measurement_unit, measurementAccuracy: item.measurement_accuracy ?? "exact" }] : []
     }),
   }))
 }
