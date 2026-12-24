@@ -173,8 +173,8 @@ begin
   if exists(select 1 from jsonb_array_elements(p_ingredients) x group by (x->>'ingredient_product_id')::uuid having count(*)>1) then raise exception 'Duplicate production ingredients' using errcode='22023'; end if;
   if exists(select 1 from jsonb_array_elements(p_ingredients) x where coalesce((x->>'quantity_used')::numeric,0)<=0
        or (x->>'quantity_used')::numeric<>round((x->>'quantity_used')::numeric,3)
-       or coalesce((x->>'measured_quantity')::numeric,0)<=0
-       or coalesce(x->>'measurement_accuracy','') not in ('exact','estimated')) then
+       or coalesce((x->>'measured_quantity')::numeric,(x->>'quantity_used')::numeric,0)<=0
+       or coalesce(x->>'measurement_accuracy','exact') not in ('exact','estimated')) then
     raise exception 'Use positive quantities with up to 3 decimals' using errcode='22023';
   end if;
   if exists(select 1 from public.recipe_ingredients i where i.recipe_id=p_recipe_id and not exists(select 1 from jsonb_array_elements(p_ingredients) x where (x->>'ingredient_product_id')::uuid=i.ingredient_product_id))
@@ -198,8 +198,10 @@ begin
   end if;
   insert into public.production_batch_ingredients(business_id,batch_id,ingredient_product_id,quantity_used,measured_quantity,measurement_unit,measurement_accuracy)
   select b,batch,(x->>'ingredient_product_id')::uuid,(x->>'quantity_used')::numeric(18,3),
-         (x->>'measured_quantity')::numeric(18,3),x->>'measurement_unit',x->>'measurement_accuracy'
-  from jsonb_array_elements(p_ingredients) x;
+         coalesce((x->>'measured_quantity')::numeric,(x->>'quantity_used')::numeric)::numeric(18,3),
+         coalesce(x->>'measurement_unit',p.base_unit),coalesce(x->>'measurement_accuracy','exact')
+  from jsonb_array_elements(p_ingredients) x
+  join public.products p on p.id=(x->>'ingredient_product_id')::uuid and p.business_id=b;
   for item in select p.id,p.name,p.current_quantity,(x->>'quantity_used')::numeric(18,3) qty
     from public.products p join jsonb_array_elements(p_ingredients) x on p.id=(x->>'ingredient_product_id')::uuid
     where p.business_id=b order by p.id loop
