@@ -1,6 +1,7 @@
 export const optionalModules = [
   { key: "sales", label: "Sales", description: "Record sales and automatically reduce stock." },
   { key: "purchasing", label: "Purchasing", description: "Record purchases and restocking to increase stock." },
+  { key: "production", label: "Recipes & Ingredient Tracking", description: "Track recipes, ingredient usage, cooking batches, and finished portions." },
   { key: "expenses", label: "Expenses & Profitability", description: "Manage sensitive operating expenses and estimated financial performance." },
   { key: "customers", label: "Customers", description: "Keep a business-scoped customer directory." },
   { key: "analytics", label: "Analytics", description: "Explore deeper business performance and trends." },

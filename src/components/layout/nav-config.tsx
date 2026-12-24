@@ -4,6 +4,7 @@ import {
   History,
   LayoutDashboard,
   Lightbulb,
+  ChefHat,
   Sparkles,
   Settings2,
   Store,
@@ -59,6 +60,7 @@ export function buildNavGroups(enabledModules: readonly OptionalModule[], role: 
         { label: "Movement History", to: "/inventory/movements", icon: History },
         ...(has("sales") ? [{ label: "Sales", to: "/sales", icon: Store }] : []),
         ...(has("purchasing") && roleIn(purchasingRoles) ? [{ label: "Purchasing", to: "/purchasing", icon: Truck }] : []),
+        ...(has("production") && roleIn(purchasingRoles) ? [{ label: "Recipes & Production", to: "/production", icon: ChefHat }] : []),
       ],
     },
     {
@@ -89,7 +91,7 @@ export function buildNavGroups(enabledModules: readonly OptionalModule[], role: 
 
   // Modules that are enabled but don't yet have a workspace surface (e.g. "analytics")
   // are shown as disabled entries so their presence is never a dead link.
-  const recognized: OptionalModule[] = ["sales", "purchasing", "customers", "expenses", "analytics", "smart_insights", "ai_analyst", "team"]
+  const recognized: OptionalModule[] = ["sales", "purchasing", "production", "customers", "expenses", "analytics", "smart_insights", "ai_analyst", "team"]
   const unrecognized = enabledModules.filter((module) => !recognized.includes(module))
   if (unrecognized.length > 0) {
     groups.push({
