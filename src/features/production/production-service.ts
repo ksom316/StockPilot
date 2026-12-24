@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase"
-import type { ProductionSuggestion, Recipe, RecipeIngredientInput } from "@/features/production/production-types"
+import type { ProductionSuggestion, Recipe, RecipeIngredientInput, RecipeMeasurementInput } from "@/features/production/production-types"
 
 function client() {
   if (!supabase) throw new Error("Production is not configured.")
@@ -9,7 +9,7 @@ function client() {
 export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
   const db = client()
   const { data, error } = await db.from("recipes")
-    .select("id, product_id, quantity_mode, recipe_ingredients(id, ingredient_product_id, quantity_per_serving)")
+    .select("id, product_id, quantity_mode, recipe_ingredients(id, ingredient_product_id, quantity_per_serving, recipe_ingredient_measurements(recipe_unit, base_units_per_recipe_unit, conversion_accuracy))")
     .eq("business_id", businessId).eq("is_active", true).order("created_at", { ascending: false })
   if (error) throw new Error("We couldn't load recipes. Please try again.")
   const rows = data ?? []
@@ -38,18 +38,27 @@ export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
     quantityMode: row.quantity_mode,
     ingredients: (row.recipe_ingredients ?? []).flatMap((item: any) => {
       const product = ingredientMap.get(item.ingredient_product_id)
-      return product ? [{ id: item.id, ingredientProductId: item.ingredient_product_id, ingredientName: product.name, baseUnit: product.base_unit, quantityPerServing: String(item.quantity_per_serving), currentQuantity: String(product.current_quantity) }] : []
+      const m = item.recipe_ingredient_measurements?.[0]; return product ? [{ id: item.id, ingredientProductId: item.ingredient_product_id, ingredientName: product.name, baseUnit: product.base_unit, recipeUnit: m?.recipe_unit ?? product.base_unit, baseUnitsPerRecipeUnit: String(m?.base_units_per_recipe_unit ?? 1), conversionAccuracy: m?.conversion_accuracy ?? "exact", quantityPerServing: String(item.quantity_per_serving), currentQuantity: String(product.current_quantity) }] : []
     }),
     }]
   })
 }
 
-export async function saveRecipe(productId: string, mode: "exact" | "estimate", ingredients: RecipeIngredientInput[]) {
+export async function saveRecipe(productId: string, mode: "exact" | "estimate", ingredients: RecipeIngredientInput[], measurements: RecipeMeasurementInput[]) {
   const { error } = await client().rpc("save_recipe", { p_product_id: productId, p_quantity_mode: mode, p_ingredients: ingredients })
   if (error) throw new Error(error.message.includes("Production module disabled") ? "Enable Recipes & Ingredient Tracking in Settings first." : "We couldn't save this recipe. Check the ingredients and try again.")
+  const { data: recipe, error: readError } = await client().from("recipes").select("id, recipe_ingredients(id, ingredient_product_id)").eq("product_id", productId).single()
+  if (readError || !recipe) throw new Error("Recipe saved, but measurement settings could not be loaded. Reopen and save it again.")
+  const byProduct = new Map(measurements.map(m => [m.ingredient_product_id, m]))
+  const payload = (recipe.recipe_ingredients ?? []).map((item: any) => {
+    const m = byProduct.get(item.ingredient_product_id)
+    return m ? { recipe_ingredient_id: item.id, recipe_unit: m.recipe_unit, base_units_per_recipe_unit: m.base_units_per_recipe_unit, conversion_accuracy: m.conversion_accuracy } : null
+  }).filter(Boolean)
+  const { error: measurementError } = await client().rpc("save_recipe_measurements", { p_product_id: productId, p_measurements: payload })
+  if (measurementError) throw new Error("Recipe saved, but measurement conversions could not be saved. Please try again.")
 }
 
-export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string }>, notes: string, requestId: string) {
+export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
   const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
@@ -88,7 +97,7 @@ export async function fetchProductionHistory(businessId: string) {
   if (finishedError) throw new Error("We couldn't load cooking history.")
   const batchIds = batches.map((batch: any) => batch.id)
   const { data: usedRows, error: usedError } = batchIds.length
-    ? await db.from("production_batch_ingredients").select("batch_id, ingredient_product_id, quantity_used").eq("business_id", businessId).in("batch_id", batchIds)
+    ? await db.from("production_batch_ingredients").select("batch_id, ingredient_product_id, quantity_used, measured_quantity, measurement_unit, measurement_accuracy").eq("business_id", businessId).in("batch_id", batchIds)
     : { data: [], error: null }
   if (usedError) throw new Error("We couldn't load cooking history.")
   const ingredientIds = [...new Set((usedRows ?? []).map((item: any) => item.ingredient_product_id))]
@@ -110,7 +119,7 @@ export async function fetchProductionHistory(businessId: string) {
     producedAt: batch.produced_at,
     ingredients: (usedRows ?? []).filter((item: any) => item.batch_id === batch.id).flatMap((item: any) => {
       const product = ingredientMap.get(item.ingredient_product_id)
-      return product ? [{ name: product.name, quantityUsed: String(item.quantity_used), baseUnit: product.baseUnit }] : []
+      return product ? [{ name: product.name, quantityUsed: String(item.quantity_used), baseUnit: product.baseUnit, measuredQuantity: item.measured_quantity == null ? null : String(item.measured_quantity), measurementUnit: item.measurement_unit, measurementAccuracy: item.measurement_accuracy ?? "exact" }] : []
     }),
   }))
 }
