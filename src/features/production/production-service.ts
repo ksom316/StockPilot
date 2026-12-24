@@ -18,7 +18,8 @@ export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
     ? await db.from("products").select("id, name, base_unit, current_quantity").eq("business_id", businessId).in("id", ingredientIds)
     : { data: [], error: null }
   if (ingredientError) throw new Error("We couldn't load recipe ingredients. Please try again.")
-  const ingredientMap = new Map((ingredientProducts ?? []).map((item: any) => [item.id, item]))
+  const ingredientMap = new Map<string, any>()
+  for (const item of ingredientProducts ?? []) ingredientMap.set(item.id, item)
   return rows.map((row: any) => ({
     id: row.id,
     productId: row.product_id,
