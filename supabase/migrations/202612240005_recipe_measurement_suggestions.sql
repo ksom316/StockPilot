@@ -13,7 +13,7 @@ begin
           sum(u.quantity_used)/sum(b.portions_produced) avg_base_use
    from public.production_batches b
    join public.production_batch_ingredients u on u.batch_id=b.id and u.business_id=p_business_id
-   where b.business_id=p_business_id and b.produced_at>now()-interval '365 days'
+   where b.business_id=p_business_id and b.produced_at>now()-interval '365 days' and u.measurement_accuracy='exact'
    group by b.recipe_id,u.ingredient_product_id
  )
  select i.recipe_id,i.id,i.ingredient_product_id,fp.name,ip.name,coalesce(m.recipe_unit,ip.base_unit),
@@ -47,7 +47,7 @@ begin
  join public.production_batch_ingredients u on u.batch_id=pb.id and u.business_id=b
  join public.recipe_ingredients i on i.recipe_id=rid and i.ingredient_product_id=u.ingredient_product_id
  where pb.business_id=b and pb.recipe_id=rid and i.id=p_recipe_ingredient_id
-   and pb.produced_at>now()-interval '365 days';
+   and pb.produced_at>now()-interval '365 days' and u.measurement_accuracy='exact';
  select coalesce(m.base_units_per_recipe_unit,1) into factor
  from public.recipe_ingredients i left join public.recipe_ingredient_measurements m on m.recipe_ingredient_id=i.id
  where i.id=p_recipe_ingredient_id;
