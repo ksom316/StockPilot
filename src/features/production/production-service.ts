@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase"
 import type { ProductionSuggestion, Recipe, RecipeIngredientInput } from "@/features/production/production-types"
 function client() { if (!supabase) throw new Error("Production is not configured."); return supabase }
 export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
- const {data,error}=await client().from("recipes").select("id,product_id,quantity_mode,products!inner(name,base_unit),recipe_ingredients(id,ingredient_product_id,quantity_per_serving,ingredient:products!recipe_ingredients_ingredient_product_fkey(name,base_unit,current_quantity))").eq("business_id",businessId).eq("is_active",true).order("created_at",{ascending:false})
+ const {data,error}=await client().from("recipes").select("id,product_id,quantity_mode,products!inner(name,base_unit),recipe_ingredients(id,ingredient_product_id,quantity_per_serving,ingredient:products!recipe_ingredients_ingredient_product_id_fkey(name,base_unit,current_quantity))").eq("business_id",businessId).eq("is_active",true).order("created_at",{ascending:false})
  if(error) throw new Error("We couldn't load recipes. Please try again.")
  return (data??[]).map((row:any)=>({id:row.id,productId:row.product_id,productName:row.products.name,baseUnit:row.products.base_unit,quantityMode:row.quantity_mode,ingredients:(row.recipe_ingredients??[]).map((item:any)=>({id:item.id,ingredientProductId:item.ingredient_product_id,ingredientName:item.ingredient.name,baseUnit:item.ingredient.base_unit,quantityPerServing:String(item.quantity_per_serving),currentQuantity:String(item.ingredient.current_quantity)}))}))
 }
