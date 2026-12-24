@@ -19,8 +19,8 @@ select ok(not has_table_privilege('authenticated', 'public.recipe_ingredients', 
 select ok(not has_table_privilege('authenticated', 'public.production_batches', 'INSERT'), 'clients cannot directly insert production batches');
 
 select ok(has_function_privilege('authenticated', 'public.save_recipe(uuid,text,jsonb)', 'EXECUTE'), 'authenticated users can call the authorized recipe save function');
-select ok(has_function_privilege('authenticated', 'public.record_production(uuid,numeric,jsonb,text)', 'EXECUTE'), 'authenticated users can call the authorized production function');
-select ok(not has_function_privilege('anon', 'public.record_production(uuid,numeric,jsonb,text)', 'EXECUTE'), 'anonymous users cannot record production');
+select ok(has_function_privilege('authenticated', 'public.record_production(uuid,numeric,jsonb,text,uuid)', 'EXECUTE'), 'authenticated users can call the authorized production function');
+select ok(not has_function_privilege('anon', 'public.record_production(uuid,numeric,jsonb,text,uuid)', 'EXECUTE'), 'anonymous users cannot record production');
 
 select * from finish();
 rollback;
