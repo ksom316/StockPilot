@@ -42,6 +42,21 @@ describe("AnalystPage", () => {
     expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument()
   })
 
+  it("switches to the paused state when the server reports FEATURE_DISABLED", async () => {
+    const user = userEvent.setup()
+    mocks.askAnalyst.mockRejectedValue(new (await import("@/features/analyst/analyst-types")).AnalystDataError(
+      "AI features are temporarily paused by the Basis team.",
+      "FEATURE_DISABLED",
+      503,
+    ))
+    renderPage()
+    await user.type(await screen.findByRole("textbox", { name: "Question" }), "How were sales?")
+    await user.click(await screen.findByRole("button", { name: /ask analyst/i }))
+    expect(await screen.findByRole("heading", { name: "AI Analyst is temporarily paused" })).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(mocks.askAnalyst).toHaveBeenCalledTimes(1)
+  })
+
   it("shows a clear paused state and disables AI requests when the platform kill switch is active", async () => {
     const user = userEvent.setup()
     mocks.askAnalyst.mockRejectedValue(new (await import("@/features/analyst/analyst-types")).AnalystDataError(
