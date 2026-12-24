@@ -96,7 +96,7 @@ begin
     where b.business_id=p_business_id and b.produced_at>now()-interval '365 days'
     group by b.recipe_id,u.ingredient_product_id
   )
-  select i.recipe_id,i.id,i.ingredient_product_id,fp.name,ip.name,ip.base_unit,
+  select i.recipe_id,i.id,i.ingredient_product_id,fp.name,ip.name,m.recipe_unit,
          i.quantity_per_serving,
          round(o.avg_base_use/m.base_units_per_recipe_unit,3),
          o.samples
