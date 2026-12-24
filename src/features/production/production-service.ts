@@ -68,3 +68,49 @@ export async function reviewSuggestion(id: string, accept: boolean) {
   const { error } = await client().rpc("review_recipe_estimate_suggestion", { p_recipe_ingredient_id: id, p_accept: accept })
   if (error) throw new Error("We couldn't update this estimate. Refresh and try again.")
 }
+
+export async function fetchProductionHistory(businessId: string) {
+  const db = client()
+  const { data, error } = await db.from("production_batches")
+    .select("id, recipe_id, portions_produced, notes, produced_at")
+    .eq("business_id", businessId).order("produced_at", { ascending: false }).limit(30)
+  if (error) throw new Error("We couldn't load cooking history.")
+  const batches = data ?? []
+  const recipeIds = [...new Set(batches.map((batch: any) => batch.recipe_id))]
+  const { data: recipeRows, error: recipeError } = recipeIds.length
+    ? await db.from("recipes").select("id, product_id").eq("business_id", businessId).in("id", recipeIds)
+    : { data: [], error: null }
+  if (recipeError) throw new Error("We couldn't load cooking history.")
+  const productIds = [...new Set((recipeRows ?? []).map((recipe: any) => recipe.product_id))]
+  const { data: finishedRows, error: finishedError } = productIds.length
+    ? await db.from("products").select("id, name").eq("business_id", businessId).in("id", productIds)
+    : { data: [], error: null }
+  if (finishedError) throw new Error("We couldn't load cooking history.")
+  const batchIds = batches.map((batch: any) => batch.id)
+  const { data: usedRows, error: usedError } = batchIds.length
+    ? await db.from("production_batch_ingredients").select("batch_id, ingredient_product_id, quantity_used").eq("business_id", businessId).in("batch_id", batchIds)
+    : { data: [], error: null }
+  if (usedError) throw new Error("We couldn't load cooking history.")
+  const ingredientIds = [...new Set((usedRows ?? []).map((item: any) => item.ingredient_product_id))]
+  const { data: ingredientRows, error: ingredientError } = ingredientIds.length
+    ? await db.from("products").select("id, name, base_unit").eq("business_id", businessId).in("id", ingredientIds)
+    : { data: [], error: null }
+  if (ingredientError) throw new Error("We couldn't load cooking history.")
+  const recipeProduct = new Map<string, string>()
+  for (const recipe of recipeRows ?? []) recipeProduct.set((recipe as any).id, (recipe as any).product_id)
+  const productNames = new Map<string, string>()
+  for (const product of finishedRows ?? []) productNames.set((product as any).id, (product as any).name)
+  const ingredientMap = new Map<string, { name: string; baseUnit: string }>()
+  for (const product of ingredientRows ?? []) ingredientMap.set((product as any).id, { name: (product as any).name, baseUnit: (product as any).base_unit })
+  return batches.map((batch: any) => ({
+    id: batch.id,
+    productName: productNames.get(recipeProduct.get(batch.recipe_id) ?? "") ?? "Finished product",
+    portionsProduced: String(batch.portions_produced),
+    notes: batch.notes,
+    producedAt: batch.produced_at,
+    ingredients: (usedRows ?? []).filter((item: any) => item.batch_id === batch.id).flatMap((item: any) => {
+      const product = ingredientMap.get(item.ingredient_product_id)
+      return product ? [{ name: product.name, quantityUsed: String(item.quantity_used), baseUnit: product.baseUnit }] : []
+    }),
+  }))
+}
