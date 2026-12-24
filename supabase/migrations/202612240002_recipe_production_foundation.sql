@@ -16,7 +16,7 @@ create function public.save_recipe(p_product_id uuid,p_quantity_mode text,p_ingr
 declare b uuid; r public.business_role; rid uuid; n integer;
 begin
 if auth.uid() is null or auth.role()<>'authenticated' then raise exception 'Authentication required' using errcode='42501'; end if;
-if p_quantity_mode not in('exact','estimate') or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid recipe' using errcode='22023'; end if;
+if p_quantity_mode not in('exact','estimate') or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid recipe' using errcode='22023'; end if;
 n:=jsonb_array_length(p_ingredients); if n<1 or n>50 then raise exception 'A recipe needs 1 to 50 ingredients' using errcode='22023'; end if;
 select business_id into b from public.products where id=p_product_id and is_active; r:=private.active_business_role(b);
 if b is null or r not in('owner','manager','employee') then raise exception 'Product unavailable' using errcode='42501'; end if;
@@ -32,7 +32,7 @@ create function public.record_production(p_recipe_id uuid,p_portions numeric,p_i
 declare actor uuid:=auth.uid(); b uuid; r public.business_role; output_id uuid; batch uuid; expected integer; item record; output_product public.products%rowtype;
 begin
 if actor is null or auth.role()<>'authenticated' then raise exception 'Authentication required' using errcode='42501'; end if;
-if p_portions<=0 or p_portions<>round(p_portions,3) or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid production details' using errcode='22023'; end if;
+if p_portions is null or p_portions<=0 or p_portions<>round(p_portions,3) or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid production details' using errcode='22023'; end if;
 select business_id,product_id into b,output_id from public.recipes where id=p_recipe_id and is_active; r:=private.active_business_role(b);
 if b is null or r not in('owner','manager','employee') or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then raise exception 'Recipe unavailable or module disabled' using errcode='42501'; end if;
 select count(*) into expected from public.recipe_ingredients where business_id=b and recipe_id=p_recipe_id;
@@ -65,6 +65,8 @@ select business_id,recipe_id into b,rid from public.recipe_ingredients where id=
 if b is null or role not in('owner','manager','employee') or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then raise exception 'Recipe unavailable' using errcode='42501'; end if;
 select count(*),round(sum(u.quantity_used)/sum(pb.portions_produced),3) into n,avg_use from public.production_batches pb join public.production_batch_ingredients u on u.batch_id=pb.id and u.business_id=b join public.recipe_ingredients i on i.recipe_id=rid and i.ingredient_product_id=u.ingredient_product_id where pb.business_id=b and pb.recipe_id=rid and i.id=p_recipe_ingredient_id and pb.produced_at>now()-interval '365 days';
 if n<3 or avg_use is null or avg_use<=0 then raise exception 'Not enough production history' using errcode='22023'; end if;
+if p_accept is null then raise exception 'Choose whether to accept or dismiss the suggestion' using errcode='22023'; end if;
+if role not in('owner','manager') then raise exception 'Only an owner or manager can review recipe estimates' using errcode='42501'; end if;
 if p_accept then update public.recipe_ingredients set quantity_per_serving=avg_use,dismissed_sample_count=n where id=p_recipe_ingredient_id; update public.recipes set quantity_mode='learned' where id=rid; else update public.recipe_ingredients set dismissed_sample_count=n where id=p_recipe_ingredient_id; end if;
 end $$;
 revoke all on function public.save_recipe(uuid,text,jsonb),public.record_production(uuid,numeric,jsonb,text),public.get_recipe_estimate_suggestions(uuid),public.review_recipe_estimate_suggestion(uuid,boolean) from public,anon,authenticated;
