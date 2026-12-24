@@ -16,7 +16,7 @@ create function public.save_recipe(p_product_id uuid,p_quantity_mode text,p_ingr
 declare b uuid; r public.business_role; rid uuid; n integer;
 begin
 if auth.uid() is null or auth.role()<>'authenticated' then raise exception 'Authentication required' using errcode='42501'; end if;
-if p_quantity_mode not in('exact','estimate') or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid recipe' using errcode='22023'; end if;
+if p_quantity_mode is null or p_quantity_mode not in('exact','estimate') or p_ingredients is null or jsonb_typeof(p_ingredients)<>'array' then raise exception 'Invalid recipe' using errcode='22023'; end if;
 n:=jsonb_array_length(p_ingredients); if n<1 or n>50 then raise exception 'A recipe needs 1 to 50 ingredients' using errcode='22023'; end if;
 select business_id into b from public.products where id=p_product_id and is_active; r:=private.active_business_role(b);
 if b is null or r not in('owner','manager','employee') then raise exception 'Product unavailable' using errcode='42501'; end if;
@@ -37,6 +37,7 @@ select business_id,product_id into b,output_id from public.recipes where id=p_re
 if b is null or r not in('owner','manager','employee') or not exists(select 1 from public.business_modules where business_id=b and module::text='production' and enabled) then raise exception 'Recipe unavailable or module disabled' using errcode='42501'; end if;
 select count(*) into expected from public.recipe_ingredients where business_id=b and recipe_id=p_recipe_id;
 if expected=0 or jsonb_array_length(p_ingredients)<>expected then raise exception 'Enter actual usage for every recipe ingredient' using errcode='22023'; end if;
+if exists(select 1 from jsonb_array_elements(p_ingredients) x group by (x->>'ingredient_product_id')::uuid having count(*)>1) then raise exception 'Duplicate production ingredients' using errcode='22023'; end if;
 if exists(select 1 from jsonb_array_elements(p_ingredients) x where (x->>'quantity_used')::numeric<=0 or (x->>'quantity_used')::numeric<>round((x->>'quantity_used')::numeric,3)) then raise exception 'Use positive actual quantities with up to 3 decimals' using errcode='22023'; end if;
 if exists(select 1 from public.recipe_ingredients i where i.recipe_id=p_recipe_id and not exists(select 1 from jsonb_array_elements(p_ingredients) x where (x->>'ingredient_product_id')::uuid=i.ingredient_product_id)) or exists(select 1 from jsonb_array_elements(p_ingredients) x where not exists(select 1 from public.recipe_ingredients i where i.recipe_id=p_recipe_id and i.ingredient_product_id=(x->>'ingredient_product_id')::uuid)) then raise exception 'Production ingredients do not match recipe' using errcode='22023'; end if;
 perform p.id from public.products p where p.business_id=b and (p.id=output_id or p.id in(select (x->>'ingredient_product_id')::uuid from jsonb_array_elements(p_ingredients) x)) order by p.id for update;
