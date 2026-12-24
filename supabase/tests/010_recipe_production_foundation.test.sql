@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 select has_table('public', 'recipes', 'recipe definitions table exists');
 select has_table('public', 'recipe_ingredients', 'recipe ingredient table exists');
