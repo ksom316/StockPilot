@@ -47,6 +47,7 @@ export const routes = [
               { path: "/dashboard", element: <DashboardPage /> },
               { path: "/inventory", element: <InventoryPage /> },
               { path: "/inventory/movements", element: <InventoryMovementsPage /> },
+              { element: <RequireModule module="production" allowedRoles={["owner", "manager", "employee"]} allowDisabled />, children: [{ path: "/production", lazy: async () => { const module = await import("@/pages/production-page"); return { Component: module.ProductionPage, HydrateFallback: RouteLoadingScreen } } }] },
               { path: "/settings/modules", element: <ModuleSettingsPage /> },
               { path: "/reports", lazy: async () => { const module = await import("@/pages/reports-page"); return { Component: module.ReportsPage, HydrateFallback: RouteLoadingScreen } } },
               { element: <RequireModule module="analytics" />, children: [{ path: "/analytics", lazy: async () => { const module = await import("@/pages/analytics-page"); return { Component: module.AnalyticsPage, HydrateFallback: RouteLoadingScreen } } }] },
