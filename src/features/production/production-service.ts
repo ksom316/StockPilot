@@ -58,7 +58,12 @@ export async function saveRecipe(productId: string, mode: "exact" | "estimate", 
   if (measurementError) throw new Error(`Recipe saved, but measurement conversions failed: ${measurementError.message}`)
 }
 
-export async function deleteRecipe(recipeId: string) {\n  const { error } = await client().rpc("delete_recipe", { p_recipe_id: recipeId })\n  if (error) throw new Error(error.message.includes("Only an owner or manager") ? "Only an owner or manager can delete recipes." : `Recipe deletion failed: ${error.message}`)\n}\n\nexport async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
+export async function deleteRecipe(recipeId: string) {
+  const { error } = await client().rpc("delete_recipe", { p_recipe_id: recipeId })
+  if (error) throw new Error(error.message.includes("Only an owner or manager") ? "Only an owner or manager can delete recipes." : `Recipe deletion failed: ${error.message}`)
+}
+
+export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
   const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
