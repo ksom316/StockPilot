@@ -84,7 +84,7 @@ export async function fetchInventoryMovements(businessId: string): Promise<Inven
   })
 }
 
-export async function createProduct(businessId: string, input: ProductInput): Promise<void> {
+export async function createProduct(businessId: string, input: ProductInput): Promise<string> {
   const { data, error } = await requireClient().from("products").insert({
     business_id: businessId,
     category_id: input.categoryId,
@@ -102,6 +102,7 @@ export async function createProduct(businessId: string, input: ProductInput): Pr
 
   if (error) throw new InventoryDataError("We couldn't create this product.", error.code)
   await saveSellingUnits(data.id, input.sellingUnits ?? [])
+  return data.id
 }
 
 export async function updateProduct(productId: string, input: ProductInput): Promise<void> {
