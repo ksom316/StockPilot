@@ -46,7 +46,7 @@ export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
 
 export async function saveRecipe(productId: string, mode: "exact" | "estimate", ingredients: RecipeIngredientInput[], measurements: RecipeMeasurementInput[]) {
   const { error } = await client().rpc("save_recipe", { p_product_id: productId, p_quantity_mode: mode, p_ingredients: ingredients })
-  if (error) throw new Error(error.message.includes("Production module disabled") ? "Enable Recipes & Ingredient Tracking in Settings first." : "We couldn't save this recipe. Check the ingredients and try again.")
+  if (error) throw new Error(error.message.includes("Production module disabled") ? "Enable Recipes & Ingredient Tracking in Settings first." : `Recipe save failed: ${error.message}`)
   const { data: recipe, error: readError } = await client().from("recipes").select("id, recipe_ingredients(id, ingredient_product_id)").eq("product_id", productId).single()
   if (readError || !recipe) throw new Error("Recipe saved, but measurement settings could not be loaded. Reopen and save it again.")
   const byProduct = new Map(measurements.map(m => [m.ingredient_product_id, m]))
@@ -55,7 +55,7 @@ export async function saveRecipe(productId: string, mode: "exact" | "estimate", 
     return m ? { recipe_ingredient_id: item.id, recipe_unit: m.recipe_unit, base_units_per_recipe_unit: m.base_units_per_recipe_unit, conversion_accuracy: m.conversion_accuracy } : null
   }).filter(Boolean)
   const { error: measurementError } = await client().rpc("save_recipe_measurements", { p_product_id: productId, p_measurements: payload })
-  if (measurementError) throw new Error("Recipe saved, but measurement conversions could not be saved. Please try again.")
+  if (measurementError) throw new Error(`Recipe saved, but measurement conversions failed: ${measurementError.message}`)
 }
 
 export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
