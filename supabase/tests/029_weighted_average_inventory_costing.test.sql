@@ -21,8 +21,12 @@ values ('30000000-0000-0000-0000-000000002901', '10000000-0000-0000-0000-0000000
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
+  $test$ update public.products set cost_price = 11 where id = '30000000-0000-0000-0000-000000002901' $test$,
+  'owner can edit the product cost'
+);
+select lives_ok(
   $test$ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $test$,
-  'owner can establish a manual unit cost before adding opening stock'
+  'owner can establish the intended manual opening unit cost'
 );
 
 select lives_ok(
@@ -131,6 +135,10 @@ values
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
+select lives_ok(
+  $test$ update public.products set cost_price = 4 where id = '30000000-0000-0000-0000-000000002902' $test$,
+  'production material cost can be edited'
+);
 select lives_ok(
   $test$ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $test$,
   'production material can be assigned a known manual cost'
