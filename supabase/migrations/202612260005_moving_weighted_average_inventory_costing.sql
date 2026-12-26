@@ -255,7 +255,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if coalesce(current_setting('basis.internal_cost_update', true), 'off') = 'on' then
+  if coalesce(current_setting('basis.internal_cost_update', true), 'off') = 'on'
+    or coalesce(current_setting('basis.purchase_cost_update', true), 'off') = 'on' then
     return new;
   end if;
 
@@ -278,16 +279,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_previous_setting text := current_setting('basis.internal_cost_update', true);
 begin
+  -- Mark the entire receipt transaction so the legacy record_purchase()
+  -- update of cost_price is not mistaken for a user's manual cost edit.
+  -- The movement valuation trigger will calculate the actual weighted average.
+  perform set_config('basis.purchase_cost_update', 'on', true);
   perform set_config('basis.internal_cost_update', 'on', true);
   update public.products
   set cost_price = new.unit_cost,
       cost_source = 'purchasing'
   where id = new.product_id
     and business_id = new.business_id;
-  perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
+  perform set_config('basis.internal_cost_update', 'off', true);
   return new;
 end;
 $$;
