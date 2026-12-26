@@ -5,3 +5,5 @@ export interface Recipe { id: string; productId: string; productName: string; ba
 export interface ProductionBatchCost { batchId: string; ingredientCost: string | null; productionExpenses: string; totalCost: string | null; costPerGoodUnit: string | null; costsComplete: boolean }
 export interface ProductionSuggestion { recipeId: string; recipeIngredientId: string; ingredientProductId: string; productName: string; ingredientName: string; baseUnit: string; currentQuantity: string; suggestedQuantity: string; samples: number }
 export interface ProductionBatchHistory { id: string; productName: string; portionsProduced: string; totalPortionsProduced: string; wastedPortions: string; notes: string | null; producedAt: string; ingredients: Array<{ name: string; quantityUsed: string; baseUnit: string; measuredQuantity?: string | null; measurementUnit?: string | null; measurementAccuracy?: "exact" | "estimated" }> }
+
+export type ProductionHistorySort = "newest" | "oldest" | "most-made" | "least-made"
