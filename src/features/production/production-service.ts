@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase"
-import type { ProductionSuggestion, Recipe, RecipeIngredientInput, RecipeMeasurementInput } from "@/features/production/production-types"
+import type { ProductionBatchCost, ProductionSuggestion, Recipe, RecipeIngredientInput, RecipeMeasurementInput } from "@/features/production/production-types"
 
 function client() {
   if (!supabase) throw new Error("Production is not configured.")
