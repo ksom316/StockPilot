@@ -69,6 +69,11 @@ declare
   v_expense public.expenses%rowtype;
   v_actor uuid := auth.uid();
 begin
+  if v_actor is null or auth.role() <> 'authenticated'
+    or not private.has_finance_access(p_business_id) then
+    raise exception 'Finance access is required' using errcode = '42501';
+  end if;
+
   if p_production_batch_id is not null and not exists (
     select 1 from public.business_modules
     where business_id = p_business_id and module::text = 'production' and enabled
