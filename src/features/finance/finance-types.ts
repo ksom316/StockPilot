@@ -1,3 +1,5 @@
+export interface ProductionBatchOption { id: string; productName: string; producedAt: string; goodQuantity: string; totalQuantity: string; wastedQuantity: string }
+
 export interface ExpenseCategory {
   id: string
   name: string
@@ -21,6 +23,7 @@ export interface Expense {
   voidReason: string | null
   voidedBy: string | null
   voidedAt: string | null
+  productionBatchId: string | null
 }
 
 export interface ExpenseInput {
@@ -29,6 +32,7 @@ export interface ExpenseInput {
   expenseDate: string
   description: string
   notes: string | null
+  productionBatchId?: string | null
 }
 
 export interface ExpenseAuditEvent {

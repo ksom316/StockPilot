@@ -1,13 +1,13 @@
 import { supabase } from "@/lib/supabase"
 import { parseExpenseAmount } from "@/features/finance/finance-money"
-import { FinanceDataError, type Expense, type ExpenseAuditEvent, type ExpenseCategory, type ExpenseInput, type FinancialSummary } from "@/features/finance/finance-types"
+import { FinanceDataError, type Expense, type ExpenseAuditEvent, type ExpenseCategory, type ExpenseInput, type FinancialSummary, type ProductionBatchOption } from "@/features/finance/finance-types"
 
 function requireClient() {
   if (!supabase) throw new FinanceDataError("Finance is unavailable. Refresh and try again.")
   return supabase
 }
 
-const expenseSelect = "id,category_id,category_name,amount_text:amount::text,expense_date,description,notes,created_by,created_at,updated_by,updated_at,voided,void_reason,voided_by,voided_at"
+const expenseSelect = "id,category_id,category_name,amount_text:amount::text,expense_date,description,notes,created_by,created_at,updated_by,updated_at,voided,void_reason,voided_by,voided_at,production_batch_id"
 
 function mapExpense(row: Record<string, unknown>): Expense {
   return {
@@ -16,6 +16,7 @@ function mapExpense(row: Record<string, unknown>): Expense {
     createdBy: String(row.created_by), createdAt: String(row.created_at), updatedBy: String(row.updated_by), updatedAt: String(row.updated_at),
     voided: Boolean(row.voided), voidReason: row.void_reason == null ? null : String(row.void_reason),
     voidedBy: row.voided_by == null ? null : String(row.voided_by), voidedAt: row.voided_at == null ? null : String(row.voided_at),
+    productionBatchId: row.production_batch_id == null ? null : String(row.production_batch_id),
   }
 }
 
@@ -29,6 +30,12 @@ export async function fetchExpenseCategories(businessId: string): Promise<Expens
   const { data, error } = await requireClient().from("expense_categories").select("id,name,is_system,is_active").eq("business_id", businessId).order("name")
   if (error) throwFinanceError(error, "We couldn't load expense categories.")
   return (data ?? []).map((row) => ({ id: row.id, name: row.name, isSystem: row.is_system, isActive: row.is_active }))
+}
+
+export async function fetchProductionBatchOptions(businessId: string): Promise<ProductionBatchOption[]> {
+  const { data, error } = await requireClient().rpc("get_production_batch_options", { p_business_id: businessId })
+  if (error) throwFinanceError(error, "We couldn't load production sessions.")
+  return (data ?? []).map((row: any) => ({ id: String(row.batch_id), productName: String(row.product_name), producedAt: String(row.produced_at), goodQuantity: String(row.portions_produced), totalQuantity: String(row.total_portions_produced), wastedQuantity: String(row.wasted_portions) }))
 }
 
 export async function fetchExpenses(businessId: string): Promise<Expense[]> {
@@ -72,7 +79,7 @@ export async function fetchFinancialSummary(businessId: string, startDate: strin
 export async function createExpense(businessId: string, input: ExpenseInput) {
   const amount = parseExpenseAmount(input.amount)
   if (!amount) throw new FinanceDataError("Enter an amount greater than zero with no more than four decimal places.", "INVALID_AMOUNT")
-  const { data, error } = await requireClient().rpc("create_expense", { p_business_id: businessId, p_category_id: input.categoryId, p_amount: amount.value, p_expense_date: input.expenseDate, p_description: input.description.trim(), p_notes: input.notes?.trim() || null })
+  const { data, error } = await requireClient().rpc("create_expense_for_production_batch", { p_business_id: businessId, p_category_id: input.categoryId, p_amount: amount.value, p_expense_date: input.expenseDate, p_description: input.description.trim(), p_notes: input.notes?.trim() || null, p_production_batch_id: input.productionBatchId || null })
   if (error) throwFinanceError(error, "We couldn't create this expense.")
   return mapExpense(data as unknown as Record<string, unknown>)
 }
