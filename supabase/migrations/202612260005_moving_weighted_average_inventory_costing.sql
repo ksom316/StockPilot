@@ -624,7 +624,12 @@ end;
 $$;
 
 create trigger expenses_prevent_late_production_cost_changes
-before insert or update of production_batch_id, amount, voided or delete
+before insert or delete
+on public.expenses
+for each row execute function private.prevent_late_production_cost_changes();
+
+create trigger expenses_prevent_late_production_cost_updates
+before update of production_batch_id, amount, voided
 on public.expenses
 for each row execute function private.prevent_late_production_cost_changes();
 
