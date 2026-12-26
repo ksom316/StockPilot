@@ -21,12 +21,12 @@ values ('30000000-0000-0000-0000-000000002901', '10000000-0000-0000-0000-0000000
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $test$test$ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $test$,
+  $test$ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $test$,
   'owner can establish a manual unit cost before adding opening stock'
 );
 
 select lives_ok(
-  $test$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $test$$,
+  $test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $test$$,
   'known-cost opening stock can be recorded'
 );
 
@@ -132,11 +132,11 @@ values
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $test$test$ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $test$,
+  $test$ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $test$,
   'production material can be assigned a known manual cost'
 );
 select lives_ok(
-  $test$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002902', 'stock_in', 100, 'Production material stock') $test$,
+  $test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002902', 'stock_in', 100, 'Production material stock') $test$,
   'production material stock can be added'
 );
 select set_config('test.costing_recipe_id', public.save_recipe(
@@ -145,7 +145,7 @@ select set_config('test.costing_recipe_id', public.save_recipe(
   '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_per_serving":2}]'::jsonb
 )::text, true);
 select lives_ok(
-  $test$test$ select public.record_production_with_waste(
+  $test$ select public.record_production_with_waste(
     current_setting('test.costing_recipe_id')::uuid,
     12, 2,
     '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_used":20}]'::jsonb,
