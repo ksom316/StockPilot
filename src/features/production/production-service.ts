@@ -130,3 +130,17 @@ export async function fetchProductionHistory(businessId: string) {
     }),
   }))
 }
+
+
+export async function fetchProductionBatchCosts(businessId: string): Promise<ProductionBatchCost[]> {
+  const { data, error } = await client().rpc("get_production_batch_costs", { p_business_id: businessId })
+  if (error) throw new Error("We couldn't load actual production costs.")
+  return (data ?? []).map((row: any) => ({
+    batchId: String(row.batch_id),
+    ingredientCost: row.ingredient_cost == null ? null : String(row.ingredient_cost),
+    productionExpenses: String(row.production_expenses ?? "0"),
+    totalCost: row.total_cost == null ? null : String(row.total_cost),
+    costPerGoodUnit: row.cost_per_good_unit == null ? null : String(row.cost_per_good_unit),
+    costsComplete: Boolean(row.costs_complete),
+  }))
+}
