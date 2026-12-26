@@ -409,7 +409,7 @@ begin
     from public.inventory_movements
     where product_id = p_product_id
       and costing_sequence > v_opening.opening_sequence
-    order by created_at, costing_sequence
+    order by costing_sequence
   loop
     v_unit_cost := null;
     v_total_cost := null;
@@ -575,6 +575,58 @@ $;
 create trigger inventory_movements_rebuild_weighted_average
 after insert on public.inventory_movements
 for each row execute function private.rebuild_product_weighted_average_after_movement();
+
+-- Once any finished stock has been sold after a batch, its linked costs are
+-- locked. This prevents a late expense edit from changing the cost basis of
+-- stock already sold while leaving immutable sale snapshots untouched.
+create or replace function private.prevent_late_production_cost_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_batch_id uuid;
+  v_product_id uuid;
+  v_produced_at timestamptz;
+begin
+  for v_batch_id in
+    select distinct batch_id
+    from unnest(array[
+      case when tg_op <> 'INSERT' then old.production_batch_id else null end,
+      case when tg_op <> 'DELETE' then new.production_batch_id else null end
+    ]) as batch_id
+    where batch_id is not null
+  loop
+    select recipe.product_id, batch.produced_at
+      into v_product_id, v_produced_at
+    from public.production_batches batch
+    join public.recipes recipe
+      on recipe.id = batch.recipe_id
+     and recipe.business_id = batch.business_id
+    where batch.id = v_batch_id;
+
+    if exists (
+      select 1
+      from public.inventory_movements movement
+      where movement.product_id = v_product_id
+        and movement.source_type::text = 'sales'
+        and movement.created_at >= v_produced_at
+    ) then
+      raise exception 'Production costs cannot be changed after finished stock has been sold'
+        using errcode = '23514';
+    end if;
+  end loop;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$;
+
+create trigger expenses_prevent_late_production_cost_changes
+before insert or update of production_batch_id, amount, voided or delete
+on public.expenses
+for each row execute function private.prevent_late_production_cost_changes();
 
 create or replace function private.rebuild_production_cost_after_expense_change()
 returns trigger
