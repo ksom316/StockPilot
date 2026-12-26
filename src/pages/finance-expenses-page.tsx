@@ -8,16 +8,17 @@ import { FinanceSectionNav } from "@/components/finance/finance-section-nav"
 import { useBusiness } from "@/features/business/business-context"
 import { filterExpenses, type ExpenseStatus } from "@/features/finance/finance-filters"
 import { formatExpenseMoney, isValidIsoDate, parseExpenseAmount } from "@/features/finance/finance-money"
-import { useExpenseAudit, useExpenseCategories, useExpenseMutations, useExpenses } from "@/features/finance/finance-queries"
+import { useExpenseAudit, useExpenseCategories, useExpenseMutations, useExpenses, useProductionBatchOptions } from "@/features/finance/finance-queries"
 import type { Expense, ExpenseInput } from "@/features/finance/finance-types"
 
 const inputClass = "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-const blankForm = (): ExpenseInput => ({ categoryId: "", amount: "", expenseDate: localDate(), description: "", notes: null })
+const blankForm = (): ExpenseInput => ({ categoryId: "", amount: "", expenseDate: localDate(), description: "", notes: null, productionBatchId: null })
 function localDate() { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}` }
 
 export function FinanceExpensesPage() {
   const { business } = useBusiness()
   const expensesQuery = useExpenses()
+  const productionBatchesQuery = useProductionBatchOptions()
   const categoriesQuery = useExpenseCategories()
   const mutations = useExpenseMutations()
   const [term, setTerm] = useState("")
@@ -42,7 +43,7 @@ export function FinanceExpensesPage() {
 
   const beginForm = (expense?: Expense) => {
     setEditing(expense ?? null)
-    setForm(expense ? { categoryId: expense.categoryId, amount: expense.amount, expenseDate: expense.expenseDate, description: expense.description, notes: expense.notes } : { ...blankForm(), categoryId: activeCategories[0]?.id ?? "" })
+    setForm(expense ? { categoryId: expense.categoryId, amount: expense.amount, expenseDate: expense.expenseDate, description: expense.description, notes: expense.notes, productionBatchId: expense.productionBatchId } : { ...blankForm(), categoryId: activeCategories[0]?.id ?? "" })
     setFormOpen(true); setError(""); setStatus("")
   }
   const submit = async (event: FormEvent) => {
@@ -97,6 +98,7 @@ export function FinanceExpensesPage() {
       <label className="space-y-1.5 text-sm"><span>Amount *</span><input aria-describedby={error ? "expense-form-error" : undefined} autoComplete="off" className={inputClass} inputMode="decimal" onChange={(event) => setForm((value) => ({ ...value, amount: event.target.value }))} placeholder="0.00" value={form.amount} /></label>
       <label className="space-y-1.5 text-sm"><span>Category *</span><select className={inputClass} onChange={(event) => setForm((value) => ({ ...value, categoryId: event.target.value }))} value={form.categoryId}><option value="">Select a category</option>{activeCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
       <label className="space-y-1.5 text-sm"><span>Expense date *</span><input className={inputClass} onChange={(event) => setForm((value) => ({ ...value, expenseDate: event.target.value }))} type="date" value={form.expenseDate} /></label>
+      <label className="space-y-1.5 text-sm sm:col-span-2"><span>Link to cooking session (optional)</span><select className={inputClass} disabled={Boolean(editing)} onChange={(event) => setForm((value) => ({ ...value, productionBatchId: event.target.value || null }))} value={form.productionBatchId ?? ""}><option value="">General business expense</option>{(productionBatchesQuery.data ?? []).map((batch) => <option key={batch.id} value={batch.id}>{batch.productName} · {new Date(batch.producedAt).toLocaleString()} · {batch.goodQuantity} good</option>)}</select><span className="text-xs text-muted-foreground">Link fuel, labour, charcoal or other costs to the cooking session they belong to.</span></label>
       <label className="space-y-1.5 text-sm sm:col-span-2"><span>Description *</span><input className={inputClass} maxLength={500} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} value={form.description} /></label>
       <label className="space-y-1.5 text-sm sm:col-span-2"><span>Note <span className="text-muted-foreground">(optional)</span></span><textarea className="min-h-20 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/20" maxLength={2000} onChange={(event) => setForm((value) => ({ ...value, notes: event.target.value }))} value={form.notes ?? ""} /></label>
       {error && <p className="text-sm text-destructive sm:col-span-2" id="expense-form-error" role="alert">{error}</p>}{editing && <p className="text-xs text-muted-foreground sm:col-span-2">Edits are recorded in the expense history.</p>}
@@ -126,7 +128,7 @@ export function FinanceExpensesPage() {
           <TableBody>{filtered.map((expense) => <TableRow className={expense.voided ? "text-muted-foreground" : "hover:bg-muted/30"} key={expense.id}>
             <Td className="whitespace-nowrap">{expense.expenseDate}</Td>
             <Td className="max-w-xs"><p className="break-words font-medium">{expense.description}</p></Td>
-            <Td>{expense.categoryName}</Td>
+            <Td>{expense.categoryName}{expense.productionBatchId && <span className="block text-xs text-muted-foreground">Production-linked</span>}</Td>
             <Td><StatusBadge voided={expense.voided} /></Td>
             <Td align="right" className="whitespace-nowrap font-medium tabular-nums">{formatExpenseMoney(expense.amount, business.currency)}</Td>
             <Td><ExpenseActions expense={expense} onDetails={() => setSelected(expense)} onEdit={() => beginForm(expense)} onVoid={() => { setVoidTarget(expense); setError(""); setStatus("") }} /></Td>
@@ -141,7 +143,7 @@ export function FinanceExpensesPage() {
       <ul className="divide-y">{(categoriesQuery.data ?? []).map((category) => <li className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0" key={category.id}><div className="min-w-0"><p className="break-words font-medium">{category.name}</p><p className="text-xs text-muted-foreground">{category.isSystem ? "Default category" : "Custom category"} · {category.isActive ? "Active" : "Inactive"}</p></div>{!category.isSystem && <div className="flex gap-2"><Button disabled={pending} onClick={() => setCategoryEditing({ id: category.id, name: category.name })} size="sm" variant="outline">Rename</Button><Button disabled={pending} onClick={() => void mutations.updateCategory.mutateAsync({ id: category.id, isActive: !category.isActive }).then(() => setStatus(category.isActive ? "Category deactivated. Existing expenses keep their history." : "Category reactivated.")).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "We couldn't update this category."))} size="sm" variant="outline">{category.isActive ? "Deactivate" : "Reactivate"}</Button></div>}</li>)}</ul>
     </section>
 
-    {selected && <section aria-labelledby="expense-details-title" className="space-y-4 rounded-lg border border-primary/25 bg-card p-4" tabIndex={-1}><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold" id="expense-details-title">Expense details</h2><p className="mt-1 text-sm text-muted-foreground">{selected.description}</p></div><Button onClick={() => setSelected(null)} type="button" variant="outline">Close details</Button></div><dl className="grid gap-3 sm:grid-cols-2"><Detail label="Amount">{business && formatExpenseMoney(selected.amount, business.currency)}</Detail><Detail label="Date">{selected.expenseDate}</Detail><Detail label="Category">{selected.categoryName}</Detail><Detail label="Status">{selected.voided ? `Voided · ${selected.voidReason ?? ""}` : "Active"}</Detail><Detail label="Note">{selected.notes ?? "No note"}</Detail><Detail label="Created">{formatDateTime(selected.createdAt)} · Team member</Detail>{selected.voidedAt && <Detail label="Voided">{formatDateTime(selected.voidedAt)} · Team member</Detail>}</dl>
+    {selected && <section aria-labelledby="expense-details-title" className="space-y-4 rounded-lg border border-primary/25 bg-card p-4" tabIndex={-1}><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold" id="expense-details-title">Expense details</h2><p className="mt-1 text-sm text-muted-foreground">{selected.description}</p></div><Button onClick={() => setSelected(null)} type="button" variant="outline">Close details</Button></div><dl className="grid gap-3 sm:grid-cols-2"><Detail label="Amount">{business && formatExpenseMoney(selected.amount, business.currency)}</Detail><Detail label="Date">{selected.expenseDate}</Detail><Detail label="Category">{selected.categoryName}</Detail><Detail label="Production link">{selected.productionBatchId ? "Linked to a cooking session" : "General business expense"}</Detail><Detail label="Status">{selected.voided ? `Voided · ${selected.voidReason ?? ""}` : "Active"}</Detail><Detail label="Note">{selected.notes ?? "No note"}</Detail><Detail label="Created">{formatDateTime(selected.createdAt)} · Team member</Detail>{selected.voidedAt && <Detail label="Voided">{formatDateTime(selected.voidedAt)} · Team member</Detail>}</dl>
       <div><h3 className="font-medium">Change history</h3>{auditQuery.isLoading && <p className="mt-2 text-sm text-muted-foreground" role="status">Loading history…</p>}{auditQuery.isError && <p className="mt-2 text-sm text-destructive" role="alert">History is unavailable.</p>}{auditQuery.data && <ol className="mt-2 space-y-2">{auditQuery.data.map((event, index) => <li className="rounded-lg bg-muted/50 p-3 text-sm" key={`${event.changedAt}-${index}`}><p className="font-medium">{event.action === "created" ? "Created" : event.action === "updated" ? "Updated" : "Voided"} · {formatDateTime(event.changedAt)}</p><p className="mt-1 text-muted-foreground">{event.actorLabel}{event.action === "updated" ? describeAuditChange(event) : event.action === "voided" ? ` · ${String(event.afterData?.void_reason ?? "Reason recorded")}` : ""}</p></li>)}</ol>}</div>
     </section>}
   </section>
