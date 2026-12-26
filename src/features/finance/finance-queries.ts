@@ -51,6 +51,7 @@ export function useExpenseMutations() {
     await Promise.all([
       client.invalidateQueries({ queryKey: financeKeys.expenses(business.id) }),
       client.invalidateQueries({ queryKey: financeKeys.summaries(business.id) }),
+      client.invalidateQueries({ queryKey: ["production", business.id, "batch-costs"] }),
       ...(expenseId ? [client.invalidateQueries({ queryKey: financeKeys.audit(business.id, expenseId) })] : []),
     ])
   }
