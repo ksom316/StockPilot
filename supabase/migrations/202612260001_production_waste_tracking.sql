@@ -11,6 +11,29 @@ update public.production_batches
 set total_portions_produced = portions_produced
 where total_portions_produced is null;
 
+-- The legacy record_production RPC inserts the original columns only.
+-- Populate the new breakdown for those inserts before NOT NULL/check constraints
+-- are evaluated, then let the wrapper replace it with the submitted breakdown.
+create or replace function private.set_production_output_defaults()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if new.total_portions_produced is null then
+    new.total_portions_produced := new.portions_produced;
+  end if;
+  if new.wasted_portions is null then
+    new.wasted_portions := 0;
+  end if;
+  return new;
+end;
+$;
+
+create trigger production_batches_output_defaults
+before insert on public.production_batches
+for each row execute function private.set_production_output_defaults();
+
 alter table public.production_batches
   alter column total_portions_produced set not null,
   add constraint production_batches_output_breakdown_check
