@@ -120,6 +120,8 @@ export async function fetchProductionHistory(businessId: string) {
     id: batch.id,
     productName: productNames.get(recipeProduct.get(batch.recipe_id) ?? "") ?? "Finished product",
     portionsProduced: String(batch.portions_produced),
+    totalPortionsProduced: String(batch.total_portions_produced),
+    wastedPortions: String(batch.wasted_portions),
     totalPortionsProduced: String(batch.total_portions_produced ?? batch.portions_produced),
     wastedPortions: String(batch.wasted_portions ?? 0),
     notes: batch.notes,
