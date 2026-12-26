@@ -26,7 +26,7 @@ select lives_ok(
 );
 
 select lives_ok(
-  $test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $test$$,
+  $test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $test$,
   'known-cost opening stock can be recorded'
 );
 
@@ -37,7 +37,7 @@ select is(
 );
 
 select lives_ok(
-  $test$$test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"20"}]', '40000000-0000-0000-0000-000000002901') $test$$,
+  $test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"20"}]', '40000000-0000-0000-0000-000000002901') $test$,
   'a second receipt can be recorded at a different cost'
 );
 
@@ -63,7 +63,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $test$$test$ select public.record_sale('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"5","unit_price":"30"}]') $test$$,
+  $test$ select public.record_sale('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"5","unit_price":"30"}]') $test$,
   'sale can be recorded against weighted-average stock'
 );
 reset role;
@@ -83,7 +83,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $test$$test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"30"}]', '40000000-0000-0000-0000-000000002902') $test$$,
+  $test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"30"}]', '40000000-0000-0000-0000-000000002902') $test$,
   'a later receipt at a third cost can be recorded'
 );
 reset role;
@@ -103,7 +103,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $test$$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'damaged', 2, 'Damaged stock') $test$$,
+  $test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'damaged', 2, 'Damaged stock') $test$,
   'damaged stock can be removed'
 );
 reset role;
