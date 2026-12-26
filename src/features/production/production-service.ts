@@ -22,7 +22,7 @@ export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
   for (const item of finishedProducts ?? []) finishedMap.set(item.id, item)
   const ingredientIds = [...new Set(rows.flatMap((row: any) => (row.recipe_ingredients ?? []).map((item: any) => item.ingredient_product_id)))]
   const { data: ingredientProducts, error: ingredientError } = ingredientIds.length
-    ? await db.from("products").select("id, name, base_unit, current_quantity").eq("business_id", businessId).in("id", ingredientIds)
+    ? await db.from("products").select("id, name, base_unit, current_quantity, cost_price_text:cost_price::text").eq("business_id", businessId).in("id", ingredientIds)
     : { data: [], error: null }
   if (ingredientError) throw new Error("We couldn't load recipe ingredients. Please try again.")
   const ingredientMap = new Map<string, any>()
@@ -38,7 +38,7 @@ export async function fetchRecipes(businessId: string): Promise<Recipe[]> {
     quantityMode: row.quantity_mode,
     ingredients: (row.recipe_ingredients ?? []).flatMap((item: any) => {
       const product = ingredientMap.get(item.ingredient_product_id)
-      const m = item.recipe_ingredient_measurements?.[0]; return product ? [{ id: item.id, ingredientProductId: item.ingredient_product_id, ingredientName: product.name, baseUnit: product.base_unit, recipeUnit: m?.recipe_unit ?? product.base_unit, baseUnitsPerRecipeUnit: String(m?.base_units_per_recipe_unit ?? 1), conversionAccuracy: m?.conversion_accuracy ?? "exact", quantityPerServing: String(item.quantity_per_serving), currentQuantity: String(product.current_quantity) }] : []
+      const m = item.recipe_ingredient_measurements?.[0]; return product ? [{ id: item.id, ingredientProductId: item.ingredient_product_id, ingredientName: product.name, baseUnit: product.base_unit, costPerBaseUnit: String(product.cost_price_text ?? "0"), recipeUnit: m?.recipe_unit ?? product.base_unit, baseUnitsPerRecipeUnit: String(m?.base_units_per_recipe_unit ?? 1), conversionAccuracy: m?.conversion_accuracy ?? "exact", quantityPerServing: String(item.quantity_per_serving), currentQuantity: String(product.current_quantity) }] : []
     }),
     }]
   })
