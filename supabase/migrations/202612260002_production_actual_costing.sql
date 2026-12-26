@@ -6,7 +6,7 @@ alter table public.production_batch_ingredients
   add constraint production_batch_ingredients_cost_snapshot_check
     check (
       (unit_cost_snapshot is null and total_cost_snapshot is null)
-      or (unit_cost_snapshot >= 0 and total_cost_snapshot >= 0)
+      or (unit_cost_snapshot is not null and total_cost_snapshot is not null and unit_cost_snapshot >= 0 and total_cost_snapshot >= 0)
     );
 
 create or replace function private.snapshot_production_ingredient_cost()
@@ -69,6 +69,13 @@ declare
   v_expense public.expenses%rowtype;
   v_actor uuid := auth.uid();
 begin
+  if p_production_batch_id is not null and not exists (
+    select 1 from public.business_modules
+    where business_id = p_business_id and module::text = 'production' and enabled
+  ) then
+    raise exception 'Production module is not enabled for this workspace' using errcode = '22023';
+  end if;
+
   if p_production_batch_id is not null and not exists (
     select 1 from public.production_batches batch
     where batch.id = p_production_batch_id
