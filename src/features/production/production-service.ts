@@ -63,8 +63,8 @@ export async function deleteRecipe(recipeId: string) {
   if (error) throw new Error(error.message.includes("Only an owner or manager") ? "Only an owner or manager can delete recipes." : `Recipe deletion failed: ${error.message}`)
 }
 
-export async function recordProduction(recipeId: string, portions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
-  const { error } = await client().rpc("record_production", { p_recipe_id: recipeId, p_portions: portions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
+export async function recordProduction(recipeId: string, portions: string, totalPortions: string, wastedPortions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
+  const { error } = await client().rpc("record_production_with_waste", { p_recipe_id: recipeId, p_total_portions: totalPortions, p_wasted_portions: wastedPortions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
 
@@ -86,7 +86,7 @@ export async function reviewSuggestion(id: string, accept: boolean) {
 export async function fetchProductionHistory(businessId: string) {
   const db = client()
   const { data, error } = await db.from("production_batches")
-    .select("id, recipe_id, portions_produced, notes, produced_at")
+    .select("id, recipe_id, portions_produced, total_portions_produced, wasted_portions, notes, produced_at")
     .eq("business_id", businessId).order("produced_at", { ascending: false }).limit(30)
   if (error) throw new Error("We couldn't load cooking history.")
   const batches = data ?? []
@@ -120,6 +120,8 @@ export async function fetchProductionHistory(businessId: string) {
     id: batch.id,
     productName: productNames.get(recipeProduct.get(batch.recipe_id) ?? "") ?? "Finished product",
     portionsProduced: String(batch.portions_produced),
+    totalPortionsProduced: String(batch.total_portions_produced ?? batch.portions_produced),
+    wastedPortions: String(batch.wasted_portions ?? 0),
     notes: batch.notes,
     producedAt: batch.produced_at,
     ingredients: (usedRows ?? []).filter((item: any) => item.batch_id === batch.id).flatMap((item: any) => {
