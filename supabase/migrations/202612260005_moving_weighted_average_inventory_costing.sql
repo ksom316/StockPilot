@@ -584,7 +584,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_batch_id uuid;
   v_product_id uuid;
@@ -621,7 +621,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$$;
 
 create trigger expenses_prevent_late_production_cost_changes
 before insert or update of production_batch_id, amount, voided or delete
