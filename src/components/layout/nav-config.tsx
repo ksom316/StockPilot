@@ -60,7 +60,7 @@ export function buildNavGroups(enabledModules: readonly OptionalModule[], role: 
         { label: "Movement History", to: "/inventory/movements", icon: History },
         ...(has("sales") ? [{ label: "Sales", to: "/sales", icon: Store }] : []),
         ...(has("purchasing") && roleIn(purchasingRoles) ? [{ label: "Purchasing", to: "/purchasing", icon: Truck }] : []),
-        ...(has("production") && roleIn(purchasingRoles) ? [{ label: "Recipes & Production", to: "/production", icon: ChefHat }] : []),
+        ...(has("production") && roleIn(purchasingRoles) ? [{ label: "Production", to: "/production", icon: ChefHat }] : []),
       ],
     },
     {
