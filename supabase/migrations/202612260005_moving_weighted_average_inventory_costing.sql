@@ -504,15 +504,9 @@ begin
         total_cost_snapshot = v_total_cost
     where id = v_movement.id;
 
-    if v_movement.source_type::text = 'sales'
-      and v_movement.source_reference is not null then
-      update public.sale_items
-      set estimated_unit_cost_basis = v_unit_cost,
-          estimated_cost_source = case when v_unit_cost is null then null else v_source end
-      where sale_id = v_movement.source_reference
-        and product_id = v_movement.product_id
-        and business_id = v_movement.business_id;
-    end if;
+    -- Sale-item cost is captured by record_sale at the moment of sale.
+    -- Replaying inventory after a later receipt or production-expense edit must
+    -- never rewrite historical sale snapshots.
   end loop;
 
   if v_quantity <> v_product.current_quantity then
