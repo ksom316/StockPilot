@@ -20,9 +20,13 @@ values ('30000000-0000-0000-0000-000000002901', '10000000-0000-0000-0000-0000000
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
+select lives_ok(
+  $ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $,
+  'owner can establish a manual unit cost before adding opening stock'
+);
 
 select lives_ok(
-  $$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $$,
+  $ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $$,
   'known-cost opening stock can be recorded'
 );
 
