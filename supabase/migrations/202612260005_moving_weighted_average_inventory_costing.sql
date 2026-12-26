@@ -290,7 +290,7 @@ create or replace function private.track_manual_product_cost()
 returns trigger
 language plpgsql
 set search_path = ''
-as $$
+as $basis$
 begin
   if coalesce(current_setting('basis.internal_cost_update', true), 'off') = 'on'
     or coalesce(current_setting('basis.purchase_cost_update', true), 'off') = 'on' then
@@ -308,14 +308,14 @@ begin
   end if;
   return new;
 end;
-$$;
+$basis$;
 
 create or replace function private.mark_received_cost_known()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 begin
   -- Mark the entire receipt transaction so the legacy record_purchase()
   -- update of cost_price is not mistaken for a user's manual cost edit.
@@ -330,14 +330,14 @@ begin
   perform set_config('basis.internal_cost_update', 'off', true);
   return new;
 end;
-$$;
+$basis$;
 
 create or replace function private.initialize_product_costing_opening_balance()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 begin
   insert into public.product_costing_opening_balances (
     business_id, product_id, opening_sequence, opening_quantity,
@@ -355,7 +355,7 @@ begin
   );
   return new;
 end;
-$$;
+$basis$;
 
 create trigger products_initialize_costing_balance
 after insert on public.products
@@ -366,7 +366,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 begin
   if coalesce(current_setting('basis.internal_cost_update', true), 'off') = 'on'
     or new.cost_source <> 'manual'
@@ -397,7 +397,7 @@ begin
 
   return new;
 end;
-$$;
+$basis$;
 
 create trigger products_reset_costing_balance_after_manual_cost
 after update of cost_price on public.products
@@ -408,7 +408,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 declare
   v_product public.products%rowtype;
   v_opening public.product_costing_opening_balances%rowtype;
@@ -576,14 +576,14 @@ begin
 
   perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
 end;
-$$;
+$basis$;
 
 create or replace function private.rebuild_product_weighted_average_after_movement()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 declare
   v_unit_cost numeric(19,4);
   v_cost_source public.product_cost_source;
@@ -610,7 +610,7 @@ begin
 
   return new;
 end;
-$$;
+$basis$;
 
 create trigger inventory_movements_rebuild_weighted_average
 after insert on public.inventory_movements
@@ -624,7 +624,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 declare
   v_batch_id uuid;
   v_product_id uuid;
@@ -661,7 +661,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$$;
+$basis$;
 
 create trigger expenses_prevent_late_production_cost_changes
 before insert or delete
@@ -678,7 +678,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $basis$
 declare
   v_old_product_id uuid;
   v_new_product_id uuid;
@@ -710,7 +710,7 @@ begin
 
   return new;
 end;
-$$;
+$basis$;
 
 create trigger expenses_rebuild_production_inventory_cost
 after insert or update of production_batch_id, amount, voided
@@ -731,7 +731,7 @@ revoke all on function private.rebuild_production_cost_after_expense_change()
 -- Replay complete historical Purchasing/Production flows now that the valuation
 -- engine is installed. This also initializes finished products such as goods
 -- already produced before this migration was applied.
-do $$
+do $basis$
 declare
   v_product_id uuid;
 begin
@@ -744,7 +744,7 @@ begin
     perform private.rebuild_product_weighted_average(v_product_id);
   end loop;
 end;
-$$;
+$basis$;
 
 -- Populate sale-time cost snapshots for sales recorded before this migration.
 -- Future sales are captured by the inventory-movement trigger above.
