@@ -6,7 +6,7 @@
 -- update the average and the sale-time cost snapshots that followed that batch.
 
 alter table public.inventory_movements
-  add column costing_sequence bigint generated always as identity,
+  add column costing_sequence bigint,
   add column unit_cost_snapshot numeric(19,4),
   add column total_cost_snapshot numeric(19,4),
   add column cost_source_snapshot public.product_cost_source,
@@ -18,6 +18,28 @@ alter table public.inventory_movements
         and unit_cost_snapshot >= 0 and total_cost_snapshot >= 0
       )
     );
+
+-- Existing movements must replay in their original transaction order, not in
+-- arbitrary physical row order. Future rows continue the same sequence.
+with ordered_movements as (
+  select id, row_number() over (order by created_at, id) as sequence_number
+  from public.inventory_movements
+)
+update public.inventory_movements movement
+set costing_sequence = ordered_movements.sequence_number
+from ordered_movements
+where ordered_movements.id = movement.id;
+
+create sequence public.inventory_movements_costing_sequence_seq;
+select setval(
+  'public.inventory_movements_costing_sequence_seq',
+  coalesce((select max(costing_sequence) from public.inventory_movements), 0) + 1,
+  false
+);
+alter sequence public.inventory_movements_costing_sequence_seq
+  owned by public.inventory_movements.costing_sequence;
+alter table public.inventory_movements
+  alter column costing_sequence set default nextval('public.inventory_movements_costing_sequence_seq');
 
 create unique index inventory_movements_costing_sequence_idx
   on public.inventory_movements (costing_sequence);
