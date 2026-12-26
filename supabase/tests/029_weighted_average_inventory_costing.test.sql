@@ -13,7 +13,7 @@ values ('10000000-0000-0000-0000-000000002901', 'Weighted Average Test', 'GHS', 
 update public.business_modules
 set enabled = true
 where business_id = '10000000-0000-0000-0000-000000002901'
-  and module in ('sales', 'purchasing');
+  and module in ('sales', 'purchasing', 'production');
 
 insert into public.products (id, business_id, name, sku, cost_price, selling_price)
 values ('30000000-0000-0000-0000-000000002901', '10000000-0000-0000-0000-000000002901', 'Costing Test Item', 'COST-AVG', 10, 30);
@@ -120,6 +120,59 @@ select is(
    order by costing_sequence desc limit 1),
   42.0000::numeric,
   'damaged stock is valued at the current weighted-average cost'
+);
+
+-- Production stock-in is valued using the actual material snapshots and good output,
+-- so production waste is absorbed by the units that can be sold.
+insert into public.products (id, business_id, name, sku, base_unit, purchase_unit, purchase_conversion_quantity, cost_price, selling_price)
+values
+  ('30000000-0000-0000-0000-000000002902', '10000000-0000-0000-0000-000000002901', 'Production Material', 'COST-MAT', 'unit', 'unit', 1, 5, 0),
+  ('30000000-0000-0000-0000-000000002903', '10000000-0000-0000-0000-000000002901', 'Produced Item', 'COST-PROD', 'unit', 'unit', 1, 0, 25);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
+select lives_ok(
+  $ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $,
+  'production material can be assigned a known manual cost'
+);
+select lives_ok(
+  $ select public.record_inventory_movement('30000000-0000-0000-0000-000000002902', 'stock_in', 100, 'Production material stock') $,
+  'production material stock can be added'
+);
+select set_config('test.costing_recipe_id', public.save_recipe(
+  '30000000-0000-0000-0000-000000002903',
+  'estimate',
+  '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_per_serving":2}]'::jsonb
+)::text, true);
+select lives_ok(
+  $ select public.record_production_with_waste(
+    current_setting('test.costing_recipe_id')::uuid,
+    12, 2,
+    '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_used":20}]'::jsonb,
+    'Weighted average production test',
+    '50000000-0000-0000-0000-000000002901'
+  ) $,
+  'production batch with waste can be recorded'
+);
+reset role;
+
+select is(
+  (select current_quantity from public.products where id = '30000000-0000-0000-0000-000000002903'),
+  10.000::numeric,
+  'only good production units enter finished inventory'
+);
+select is(
+  (select cost_price from public.products where id = '30000000-0000-0000-0000-000000002903'),
+  10.0000::numeric,
+  'finished inventory uses actual material cost divided by good units, absorbing waste'
+);
+select is(
+  (select total_cost_snapshot from public.inventory_movements
+   where product_id = '30000000-0000-0000-0000-000000002903'
+     and source_type = 'production'
+   order by costing_sequence desc limit 1),
+  100.0000::numeric,
+  'production movement snapshots the full batch value'
 );
 
 select * from finish();
