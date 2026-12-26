@@ -541,11 +541,36 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_unit_cost numeric(19,4);
+  v_cost_source public.product_cost_source;
 begin
   perform private.rebuild_product_weighted_average(new.product_id);
+
+  -- Capture the sale-time average only after the movement has been valued.
+  -- Later ledger replays intentionally leave this immutable snapshot alone.
+  if new.source_type::text = 'sales' and new.source_reference is not null then
+    select movement.unit_cost_snapshot, product.cost_source
+      into v_unit_cost, v_cost_source
+    from public.inventory_movements movement
+    join public.products product
+      on product.id = movement.product_id
+     and product.business_id = movement.business_id
+    where movement.id = new.id;
+
+    update public.sale_items
+    set estimated_unit_cost_basis = v_unit_cost,
+        estimated_cost_source = case
+          when v_unit_cost is null then null else v_cost_source
+        end
+    where sale_id = new.source_reference
+      and product_id = new.product_id
+      and business_id = new.business_id;
+  end if;
+
   return new;
 end;
-$$;
+$;
 
 create trigger inventory_movements_rebuild_weighted_average
 after insert on public.inventory_movements
@@ -622,7 +647,25 @@ begin
     perform private.rebuild_product_weighted_average(v_product_id);
   end loop;
 end;
-$$;
+$;
+
+-- Populate sale-time cost snapshots for sales recorded before this migration.
+-- Future sales are captured by the inventory-movement trigger above.
+update public.sale_items item
+set estimated_unit_cost_basis = movement.unit_cost_snapshot,
+    estimated_cost_source = case
+      when movement.unit_cost_snapshot is null then null
+      else product.cost_source
+    end
+from public.inventory_movements movement
+join public.products product
+  on product.id = movement.product_id
+ and product.business_id = movement.business_id
+where movement.source_type::text = 'sales'
+  and movement.source_reference = item.sale_id
+  and movement.product_id = item.product_id
+  and movement.business_id = item.business_id
+  and item.estimated_unit_cost_basis is null;
 
 comment on column public.products.cost_price is
   'Current moving weighted-average inventory cost per base unit. Historical sale and movement costs are snapshotted separately.';
