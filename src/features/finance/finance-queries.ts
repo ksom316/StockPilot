@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useBusiness } from "@/features/business/business-context"
-import { createExpense, createExpenseCategory, fetchExpenseAudit, fetchExpenseCategories, fetchExpenses, updateExpense, updateExpenseCategory, voidExpense } from "@/features/finance/finance-service"
+import { createExpense, createExpenseCategory, fetchExpenseAudit, fetchExpenseCategories, fetchExpenses, fetchProductionBatchOptions, updateExpense, updateExpenseCategory, voidExpense } from "@/features/finance/finance-service"
 import { FinanceDataError, type ExpenseInput } from "@/features/finance/finance-types"
 import { fetchFinancialSummary } from "@/features/finance/finance-service"
 import { financeKeys } from "@/features/finance/finance-keys"
@@ -11,6 +11,12 @@ export function useExpenseCategories() {
   const { business } = useBusiness()
   const businessId = business?.id ?? ""
   return useQuery({ queryKey: financeKeys.categories(businessId), queryFn: () => fetchExpenseCategories(businessId), enabled: Boolean(businessId) })
+}
+
+export function useProductionBatchOptions() {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  return useQuery({ queryKey: ["finance", businessId, "production-batch-options"], queryFn: () => fetchProductionBatchOptions(businessId), enabled: Boolean(businessId) })
 }
 
 export function useExpenses() {
