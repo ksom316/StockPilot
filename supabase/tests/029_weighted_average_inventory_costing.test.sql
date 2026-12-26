@@ -21,12 +21,12 @@ values ('30000000-0000-0000-0000-000000002901', '10000000-0000-0000-0000-0000000
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $,
+  $test$test$ update public.products set cost_price = 10 where id = '30000000-0000-0000-0000-000000002901' $test$,
   'owner can establish a manual unit cost before adding opening stock'
 );
 
 select lives_ok(
-  $ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $$,
+  $test$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'stock_in', 10, 'Opening known stock') $test$$,
   'known-cost opening stock can be recorded'
 );
 
@@ -37,7 +37,7 @@ select is(
 );
 
 select lives_ok(
-  $$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"20"}]', '40000000-0000-0000-0000-000000002901') $$,
+  $test$$test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"20"}]', '40000000-0000-0000-0000-000000002901') $test$$,
   'a second receipt can be recorded at a different cost'
 );
 
@@ -63,7 +63,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $$ select public.record_sale('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"5","unit_price":"30"}]') $$,
+  $test$$test$ select public.record_sale('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"5","unit_price":"30"}]') $test$$,
   'sale can be recorded against weighted-average stock'
 );
 reset role;
@@ -83,7 +83,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"30"}]', '40000000-0000-0000-0000-000000002902') $$,
+  $test$$test$ select public.record_purchase('[{"product_id":"30000000-0000-0000-0000-000000002901","quantity":"10","unit_cost":"30"}]', '40000000-0000-0000-0000-000000002902') $test$$,
   'a later receipt at a third cost can be recorded'
 );
 reset role;
@@ -103,7 +103,7 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'damaged', 2, 'Damaged stock') $$,
+  $test$$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002901', 'damaged', 2, 'Damaged stock') $test$$,
   'damaged stock can be removed'
 );
 reset role;
@@ -132,11 +132,11 @@ values
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002901","role":"authenticated"}', true);
 select lives_ok(
-  $ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $,
+  $test$test$ update public.products set cost_price = 5 where id = '30000000-0000-0000-0000-000000002902' $test$,
   'production material can be assigned a known manual cost'
 );
 select lives_ok(
-  $ select public.record_inventory_movement('30000000-0000-0000-0000-000000002902', 'stock_in', 100, 'Production material stock') $,
+  $test$test$ select public.record_inventory_movement('30000000-0000-0000-0000-000000002902', 'stock_in', 100, 'Production material stock') $test$,
   'production material stock can be added'
 );
 select set_config('test.costing_recipe_id', public.save_recipe(
@@ -145,13 +145,13 @@ select set_config('test.costing_recipe_id', public.save_recipe(
   '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_per_serving":2}]'::jsonb
 )::text, true);
 select lives_ok(
-  $ select public.record_production_with_waste(
+  $test$test$ select public.record_production_with_waste(
     current_setting('test.costing_recipe_id')::uuid,
     12, 2,
     '[{"ingredient_product_id":"30000000-0000-0000-0000-000000002902","quantity_used":20}]'::jsonb,
     'Weighted average production test',
     '50000000-0000-0000-0000-000000002901'
-  ) $,
+  ) $test$,
   'production batch with waste can be recorded'
 );
 reset role;
