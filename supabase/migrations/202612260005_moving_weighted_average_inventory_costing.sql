@@ -9,6 +9,7 @@ alter table public.inventory_movements
   add column costing_sequence bigint generated always as identity,
   add column unit_cost_snapshot numeric(19,4),
   add column total_cost_snapshot numeric(19,4),
+  add column cost_source_snapshot public.product_cost_source,
   add constraint inventory_movements_cost_snapshot_pair_check
     check (
       (unit_cost_snapshot is null and total_cost_snapshot is null)
@@ -501,7 +502,9 @@ begin
 
     update public.inventory_movements
     set unit_cost_snapshot = v_unit_cost,
-        total_cost_snapshot = v_total_cost
+        total_cost_snapshot = v_total_cost,
+        cost_source_snapshot = case
+          when v_unit_cost is null then null else v_source end
     where id = v_movement.id;
 
     -- Sale-item cost is captured by record_sale at the moment of sale.
@@ -550,12 +553,9 @@ begin
   -- Capture the sale-time average only after the movement has been valued.
   -- Later ledger replays intentionally leave this immutable snapshot alone.
   if new.source_type::text = 'sales' and new.source_reference is not null then
-    select movement.unit_cost_snapshot, product.cost_source
+    select movement.unit_cost_snapshot, movement.cost_source_snapshot
       into v_unit_cost, v_cost_source
     from public.inventory_movements movement
-    join public.products product
-      on product.id = movement.product_id
-     and product.business_id = movement.business_id
     where movement.id = new.id;
 
     update public.sale_items
@@ -653,14 +653,8 @@ $;
 -- Future sales are captured by the inventory-movement trigger above.
 update public.sale_items item
 set estimated_unit_cost_basis = movement.unit_cost_snapshot,
-    estimated_cost_source = case
-      when movement.unit_cost_snapshot is null then null
-      else product.cost_source
-    end
+    estimated_cost_source = movement.cost_source_snapshot
 from public.inventory_movements movement
-join public.products product
-  on product.id = movement.product_id
- and product.business_id = movement.business_id
 where movement.source_type::text = 'sales'
   and movement.source_reference = item.sale_id
   and movement.product_id = item.product_id
