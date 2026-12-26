@@ -610,7 +610,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 create trigger inventory_movements_rebuild_weighted_average
 after insert on public.inventory_movements
@@ -744,7 +744,7 @@ begin
     perform private.rebuild_product_weighted_average(v_product_id);
   end loop;
 end;
-$;
+$$;
 
 -- Populate sale-time cost snapshots for sales recorded before this migration.
 -- Future sales are captured by the inventory-movement trigger above.
