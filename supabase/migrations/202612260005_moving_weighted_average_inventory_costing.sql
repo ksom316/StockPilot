@@ -203,6 +203,21 @@ select
           and movement.source_type not in ('purchasing', 'production')
       )
       then 0
+    else opening.current_quantity
+  end,
+  case
+    when opening.current_quantity = 0 then 0
+    when opening.net_quantity = opening.current_quantity
+      and opening.inbound_count = opening.costed_count
+      and opening.inbound_count > 0
+      and opening.source_count > 0
+      and not exists (
+        select 1
+        from positive_movements movement
+        where movement.product_id = opening.product_id
+          and movement.source_type not in ('purchasing', 'production')
+      )
+      then 0
     when opening.cost_known then round(opening.current_quantity * opening.unit_cost, 4)
     else null
   end,
