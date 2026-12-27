@@ -142,6 +142,10 @@ begin
         where recipe.business_id = new.business_id and recipe.product_id = new.id) then
         raise exception 'Batch tracking is required for products with a production setup' using errcode = '23514';
       end if;
+      if exists (select 1 from public.sale_item_batch_allocations allocation
+        where allocation.business_id = new.business_id and allocation.product_id = new.id) then
+        raise exception 'Batch tracking cannot be turned off after batch-based sales have been recorded' using errcode = '23514';
+      end if;
     end if;
 
     if new.batch_tracked and not old.batch_tracked and new.current_quantity > 0 then
@@ -162,8 +166,8 @@ begin
     ) values (
       new.business_id, new.id, 'opening', 'Opening stock', new.current_quantity,
       new.current_quantity,
-      case when new.cost_source::text = 'unknown' then null else new.cost_price end,
-      new.cost_source::text <> 'unknown'
+      case when new.cost_source::text <> 'unknown' and new.cost_price is not null then new.cost_price else null end,
+      new.cost_source::text <> 'unknown' and new.cost_price is not null
     );
   end if;
   return new;
