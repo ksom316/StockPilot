@@ -103,7 +103,10 @@ export async function fetchSale(businessId: string, saleId: string): Promise<Sal
     })
     allocationsByItem.set(allocation.sale_item_id, list)
   }
-  for (const item of items) item.batchAllocations = allocationsByItem.get(item.id) ?? []
+  for (const item of items) {
+    const itemAllocations = allocationsByItem.get(item.id)
+    if (itemAllocations?.length) item.batchAllocations = itemAllocations
+  }
   return {
     id: data.id,
     businessId: data.business_id,
