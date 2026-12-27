@@ -370,6 +370,12 @@ begin
   if p_items is null or jsonb_typeof(p_items) <> 'array' then
     raise exception 'Sale items must be a JSON array' using errcode = '22023';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_items) item
+    group by (item ->> 'product_id')::uuid having count(*) > 1
+  ) then
+    raise exception 'A product may appear only once in a sale' using errcode = '22023';
+  end if;
 
   -- Suppress the automatic FIFO stock-out allocator while the legacy atomic
   -- sale routine updates the product quantity and inserts its movement.
