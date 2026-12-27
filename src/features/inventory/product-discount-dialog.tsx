@@ -22,7 +22,7 @@ export function ProductDiscountDialog({ product, currency, onClose, onSubmit }: 
     if(!title.trim() || !Number.isFinite(value) || value<=0 || (discountType==="percentage" && value>100)){setError("Enter a valid discount name and amount. Percentage discounts must be 100% or less.");return}
     if(endsAt && new Date(endsAt).getTime()<=Date.now()){setError("The end time must be in the future.");return}
     setSaving(true);setError("")
-    try{await onSubmit({title:title.trim(),discountType,discountValue,startsAt:new Date().toISOString(),endsAt:endsAt?new Date(endsAt).toISOString():null,isActive})}
+    try{await onSubmit({title:title.trim(),discountType,discountValue,startsAt:new Date().toISOString(),endsAt:endsAt?new Date(endsAt).toISOString():null,isActive});onClose()}
     catch(cause){setError(cause instanceof InventoryDataError?cause.message:cause instanceof Error?cause.message:"We couldn't save this discount.")}
     finally{setSaving(false)}
   }
