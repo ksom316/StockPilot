@@ -2,6 +2,11 @@
 -- Existing on-hand stock is kept as one clearly-labelled opening lot because
 -- historical sales cannot reliably be attributed to individual old production runs.
 
+-- Production movements already use the 'production' source in the
+-- production module. Extend the original inventory source enum before lot
+-- triggers begin interpreting those movements.
+alter type public.inventory_source_type add value if not exists 'production';
+
 create table public.inventory_batches (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
