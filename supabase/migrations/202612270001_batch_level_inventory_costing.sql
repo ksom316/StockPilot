@@ -76,6 +76,14 @@ create policy sale_batch_allocations_select_member
 on public.sale_item_batch_allocations for select to authenticated
 using ((select private.is_active_business_member(business_id)));
 
+-- Batch tracking is opt-in for purchased finished goods and automatic for products
+-- that already have a production setup. Ordinary materials retain moving-average costing.
+alter table public.products add column batch_tracked boolean not null default false;
+update public.products product
+set batch_tracked = true
+where exists (select 1 from public.recipes recipe
+  where recipe.business_id = product.business_id and recipe.product_id = product.id);
+
 -- All stock already on hand becomes one opening lot. We do not pretend that
 -- old sales can be mapped to individual production sessions.
 insert into public.inventory_batches (
@@ -92,7 +100,7 @@ select
   case when product.cost_source::text = 'unknown' then null else product.cost_price end,
   product.cost_source::text <> 'unknown'
 from public.products product
-where product.current_quantity > 0;
+where product.current_quantity > 0 and product.batch_tracked;
 
 create or replace function private.apply_inventory_batch_movement()
 returns trigger
@@ -126,6 +134,9 @@ begin
 
   if not found then
     raise exception 'The inventory product for this movement was not found' using errcode = '23503';
+  end if;
+  if not v_product.batch_tracked then
+    return new;
   end if;
 
   if new.quantity > 0 then
@@ -305,6 +316,11 @@ begin
       where product.id = p_product_id and product.business_id = p_business_id
     ) then
     raise exception 'Inventory access is required' using errcode = '42501';
+  end if;
+
+  if not exists (select 1 from public.products product
+    where product.id = p_product_id and product.business_id = p_business_id and product.batch_tracked) then
+    return;
   end if;
 
   return query
