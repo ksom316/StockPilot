@@ -95,6 +95,7 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
   const [sellingUnits, setSellingUnits] = useState<SellingUnitInput[]>(product?.sellingUnits ?? [])
   const [lowStockThreshold, setLowStockThreshold] = useState(product?.lowStockThreshold ?? "0")
   const [isActive, setIsActive] = useState(product?.isActive ?? true)
+  const [batchTracked, setBatchTracked] = useState(product?.batchTracked ?? false)
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -162,6 +163,7 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
         purchaseConversionQuantity: normalizedConversion,
         lowStockThreshold: lowStockThreshold.trim(),
         isActive,
+        batchTracked,
         sellingUnits: sellingUnits.map((sellingUnit) => ({ unit: sellingUnit.unit.trim(), conversionQuantity: sellingUnit.conversionQuantity.trim(), sellingPrice: sellingUnit.sellingPrice.trim() })),
       })
     } catch (error) {
@@ -225,12 +227,14 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
           <label className="block text-sm font-medium" htmlFor="product-description">Description <span className="font-normal text-muted-foreground">(optional)</span></label>
           <textarea className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" disabled={isSubmitting} id="product-description" maxLength={4000} onChange={(event) => setDescription(event.target.value)} value={description} />
         </div>
-        {product && (
-          <div className="rounded-lg border border-border p-4">
+        <div className="rounded-lg border border-border p-4">
+          <label className="flex items-center gap-2 text-sm font-medium"><input checked={batchTracked} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setBatchTracked(event.target.checked)} type="checkbox" />Track stock by batch</label>
+          <p className="mt-1 text-xs text-muted-foreground">Use for finished goods with different production or purchase costs. Sales will let you choose which batch was sold.</p>
+          {product && <>
             <p className="text-sm text-muted-foreground">Current quantity: <strong className="text-foreground">{formatQuantity(product.currentQuantity)} {product.baseUnit}</strong> (read-only)</p>
-            <label className="mt-3 flex items-center gap-2 text-sm font-medium"><input checked={isActive} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />Active product</label>
-          </div>
-        )}
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium"><input checked={batchTracked} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setBatchTracked(event.target.checked)} type="checkbox" />Track stock by batch</label><p className="mt-1 text-xs text-muted-foreground">Use this for finished goods with different production or purchase costs. Sales will let you choose which batch was sold.</p><label className="mt-3 flex items-center gap-2 text-sm font-medium"><input checked={isActive} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />Active product</label>
+          </>}
+        </div>
         <div className="flex justify-end gap-3"><Button disabled={isSubmitting} onClick={onClose} type="button" variant="outline">Cancel</Button><Button disabled={isSubmitting} type="submit">{isSubmitting ? "Saving…" : product ? "Save changes" : "Add product"}</Button></div>
       </form>
     </DialogShell>
