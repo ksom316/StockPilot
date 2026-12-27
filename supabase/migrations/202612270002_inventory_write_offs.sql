@@ -225,7 +225,6 @@ begin
   if v_product.batch_tracked then
     delete from private.batch_allocation_context
     where backend_pid = pg_catalog.pg_backend_pid() and transaction_id = pg_catalog.txid_current();
-    perform private.rebuild_product_weighted_average(v_product.id);
   end if;
 
   insert into public.inventory_write_offs (
@@ -260,6 +259,10 @@ begin
       case when v_cost_known then v_unit_cost else null end,
       case when v_cost_known then v_cost else null end,v_cost_known
     );
+  end if;
+
+  if v_product.batch_tracked then
+    perform private.rebuild_product_weighted_average(v_product.id);
   end if;
 
   return v_write_off;
