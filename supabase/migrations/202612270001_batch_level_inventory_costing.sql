@@ -793,8 +793,8 @@ begin
   end loop;
 
   for v_batch_id in
-    select distinct batch_id
-    from unnest(array_remove(v_batch_ids, null)) as batch_id
+    select distinct ids.batch_id
+    from unnest(array_remove(v_batch_ids, null)) as ids(batch_id)
   loop
     if exists (
       select 1
