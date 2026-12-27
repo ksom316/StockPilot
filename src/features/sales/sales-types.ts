@@ -3,6 +3,7 @@ export interface SaleItemInput {
   quantity: string
   unit_price: string
   selling_unit?: string
+  batch_allocations?: Array<{ batch_id: string; quantity: string }>
 }
 
 export type SalesChannel = "walk_in" | "pickup" | "delivery" | "other"
