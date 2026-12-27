@@ -67,15 +67,6 @@ alter table public.sale_item_batch_allocations
     foreign key (business_id, sale_id, sale_item_id)
     references public.sale_items (business_id, sale_id, id) on delete restrict;
 
-create unique index sale_items_business_sale_item_unique_idx
-  on public.sale_items (business_id, sale_id, id);
-
-alter table public.sale_item_batch_allocations
-  drop constraint sale_item_batch_allocations_sale_item_id_fkey,
-  add constraint sale_batch_allocation_sale_item_fk
-    foreign key (business_id, sale_id, sale_item_id)
-    references public.sale_items (business_id, sale_id, id) on delete restrict;
-
 create index sale_item_batch_allocations_sale_idx
   on public.sale_item_batch_allocations (sale_id, sale_item_id);
 create index sale_item_batch_allocations_batch_idx
@@ -93,6 +84,16 @@ using ((select private.is_active_business_member(business_id)));
 create policy sale_batch_allocations_select_member
 on public.sale_item_batch_allocations for select to authenticated
 using ((select private.is_active_business_member(business_id)));
+
+-- A private transaction marker is used instead of a client-settable custom
+-- GUC to suppress automatic FIFO allocation while the batch-aware sale RPC
+-- records its single product-level stock movement.
+create table private.batch_allocation_context (
+  backend_pid integer not null,
+  transaction_id bigint not null,
+  primary key (backend_pid, transaction_id)
+);
+revoke all on private.batch_allocation_context from public, anon, authenticated;
 
 -- Batch tracking is opt-in for purchased finished goods and automatic for products
 -- that already have a production setup. Ordinary materials retain moving-average costing.
@@ -150,8 +151,8 @@ begin
       ) values (
         new.business_id, new.id, 'opening', 'Opening stock', new.current_quantity,
         new.current_quantity,
-        case when new.cost_source::text = 'unknown' then null else new.cost_price end,
-        new.cost_source::text <> 'unknown'
+        case when new.cost_source::text <> 'unknown' and new.cost_price is not null then new.cost_price else null end,
+        new.cost_source::text <> 'unknown' and new.cost_price is not null
       );
     end if;
   elsif tg_op = 'INSERT' and new.batch_tracked and new.current_quantity > 0 then
@@ -186,8 +187,8 @@ select
   'Existing stock',
   product.current_quantity,
   product.current_quantity,
-  case when product.cost_source::text = 'unknown' then null else product.cost_price end,
-  product.cost_source::text <> 'unknown'
+  case when product.cost_source::text <> 'unknown' and product.cost_price is not null then product.cost_price else null end,
+  product.cost_source::text <> 'unknown' and product.cost_price is not null
 from public.products product
 where product.current_quantity > 0 and product.batch_tracked;
 
@@ -213,7 +214,11 @@ declare
   v_sale_item public.sale_items%rowtype;
   v_revenue numeric(19,4);
 begin
-  if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') = 'manual' then
+  if exists (
+    select 1 from private.batch_allocation_context context
+    where context.backend_pid = pg_catalog.pg_backend_pid()
+      and context.transaction_id = pg_catalog.txid_current()
+  ) then
     return new;
   end if;
 
@@ -450,13 +455,12 @@ begin
     return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
   end if;
 
-  if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') <> 'manual'
-    and exists (
-      select 1
-      from jsonb_array_elements(p_items) item
-      join public.products product on product.id::text = item ->> 'product_id'
-      where product.batch_tracked
-    ) then
+  if exists (
+    select 1
+    from jsonb_array_elements(p_items) item
+    join public.products product on product.id::text = item ->> 'product_id'
+    where product.batch_tracked
+  ) then
     raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
       using errcode = '22023';
   end if;
@@ -492,7 +496,6 @@ declare
   v_total_cost numeric(19,4);
   v_all_costed boolean;
   v_source_count integer;
-  v_previous_mode text := current_setting('basis.batch_allocation_mode', true);
 begin
   if p_items is null or jsonb_typeof(p_items) <> 'array' then
     raise exception 'Sale items must be a JSON array' using errcode = '22023';
@@ -504,15 +507,20 @@ begin
     raise exception 'A product may appear only once in a sale' using errcode = '22023';
   end if;
 
-  -- Suppress the automatic FIFO stock-out allocator while the legacy atomic
-  -- sale routine updates the product quantity and inserts its movement.
-  perform set_config('basis.batch_allocation_mode', 'manual', true);
-  v_sale := public.record_sale(
+  -- Suppress automatic FIFO allocation only inside this trusted transaction.
+  -- The private marker cannot be set by an authenticated API client.
+  insert into private.batch_allocation_context (backend_pid, transaction_id)
+  values (pg_catalog.pg_backend_pid(), pg_catalog.txid_current());
+
+  v_sale := public.record_sale_legacy(
     (select coalesce(jsonb_agg(item - 'batch_allocations'), '[]'::jsonb)
       from jsonb_array_elements(p_items) item),
     p_notes, p_customer_id, p_sales_channel, p_payment_method
   );
-  perform set_config('basis.batch_allocation_mode', coalesce(v_previous_mode, 'off'), true);
+
+  delete from private.batch_allocation_context
+  where backend_pid = pg_catalog.pg_backend_pid()
+    and transaction_id = pg_catalog.txid_current();
 
   for v_item in select value from jsonb_array_elements(p_items)
   loop
@@ -615,9 +623,6 @@ begin
   end loop;
 
   return v_sale;
-exception when others then
-  perform set_config('basis.batch_allocation_mode', coalesce(v_previous_mode, 'off'), true);
-  raise;
 end;
 $basis$;
 
@@ -752,11 +757,14 @@ declare
   v_unit_cost numeric(19,4);
   v_cost_source public.product_cost_source;
 begin
-  if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') = 'manual'
-    and exists (
-      select 1 from public.products product
-      where product.id = new.product_id and product.batch_tracked
-    ) then
+  if exists (
+    select 1
+    from private.batch_allocation_context context
+    join public.products product
+      on product.id = new.product_id and product.batch_tracked
+    where context.backend_pid = pg_catalog.pg_backend_pid()
+      and context.transaction_id = pg_catalog.txid_current()
+  ) then
     return new;
   end if;
 
