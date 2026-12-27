@@ -1,6 +1,6 @@
 import { ArrowRight, BarChart3, Boxes, Check, CircleUserRound, FileChartColumn, Lightbulb, PackageCheck, ShieldCheck, Sparkles, Target, UsersRound, Wallet } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
-import { Link } from "react-router-dom"
+import { Link, Navigate } from "react-router-dom"
 
 import { BrandMark } from "@/components/brand/brand-mark"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ const capabilityGroups = [
 
 export function HomePage() {
   const { session } = useAuth()
+  if (session) return <Navigate replace to="/dashboard" />
   return <div className="mx-auto max-w-7xl space-y-20 pb-8 sm:space-y-28">
     <section className="grid items-center gap-10 pt-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)] lg:gap-16 lg:pt-12">
       <div className="max-w-2xl"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Inventory-first business visibility</p><h1 className="mt-5 text-4xl font-semibold tracking-tight text-foreground sm:text-6xl sm:leading-[1.05]">Know what is happening in your business.</h1><p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">Basis starts with inventory, then grows with the business tools you actually need. Keep operations grounded in recorded data and make attention easier to see.</p><div className="mt-8 flex flex-wrap items-center gap-3">{session ? <Button asChild size="lg"><Link to="/dashboard">Go to dashboard<ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link></Button> : <><Button asChild size="lg"><Link to="/signup">Get started<ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link></Button><Button asChild size="lg" variant="outline"><Link to="/login">Sign in</Link></Button></>}</div><p className="mt-4 text-sm text-muted-foreground">Start with Inventory. Add optional modules when the business is ready.</p></div>
