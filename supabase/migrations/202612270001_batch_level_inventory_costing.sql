@@ -112,15 +112,31 @@ security definer
 set search_path = ''
 as $basis$
 begin
-  if tg_op = 'UPDATE' and old.batch_tracked and not new.batch_tracked
-    and exists (select 1 from public.inventory_batches batch
-      where batch.business_id = new.business_id and batch.product_id = new.id
-        and batch.remaining_quantity > 0) then
-    raise exception 'Batch tracking cannot be turned off while batch stock remains' using errcode = '23514';
-  end if;
+  if tg_op = 'UPDATE' then
+    if old.batch_tracked and not new.batch_tracked then
+      if exists (select 1 from public.inventory_batches batch
+        where batch.business_id = new.business_id and batch.product_id = new.id
+          and batch.remaining_quantity > 0) then
+        raise exception 'Batch tracking cannot be turned off while batch stock remains' using errcode = '23514';
+      end if;
+      if exists (select 1 from public.recipes recipe
+        where recipe.business_id = new.business_id and recipe.product_id = new.id) then
+        raise exception 'Batch tracking is required for products with a production setup' using errcode = '23514';
+      end if;
+    end if;
 
-  if new.batch_tracked and (tg_op = 'INSERT' or not old.batch_tracked)
-    and new.current_quantity > 0 then
+    if new.batch_tracked and not old.batch_tracked and new.current_quantity > 0 then
+      insert into public.inventory_batches (
+        business_id, product_id, source_type, label, initial_quantity,
+        remaining_quantity, unit_cost, cost_known
+      ) values (
+        new.business_id, new.id, 'opening', 'Opening stock', new.current_quantity,
+        new.current_quantity,
+        case when new.cost_source::text = 'unknown' then null else new.cost_price end,
+        new.cost_source::text <> 'unknown'
+      );
+    end if;
+  elsif tg_op = 'INSERT' and new.batch_tracked and new.current_quantity > 0 then
     insert into public.inventory_batches (
       business_id, product_id, source_type, label, initial_quantity,
       remaining_quantity, unit_cost, cost_known
@@ -412,11 +428,15 @@ security definer
 set search_path = ''
 as $basis$
 begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
+  end if;
+
   if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') <> 'manual'
     and exists (
       select 1
       from jsonb_array_elements(p_items) item
-      join public.products product on product.id = (item ->> 'product_id')::uuid
+      join public.products product on product.id::text = item ->> 'product_id'
       where product.batch_tracked
     ) then
     raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
