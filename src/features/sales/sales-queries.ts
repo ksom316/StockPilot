@@ -50,6 +50,8 @@ export function useRecordSale() {
         queryClient.invalidateQueries({ queryKey: salesKeys.detail(business.id, recorded.id) }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.products(business.id) }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(business.id) }),
+        queryClient.invalidateQueries({ queryKey: ["inventory", business.id, "batches"] }),
+        queryClient.invalidateQueries({ queryKey: ["inventory", business.id, "batch-catalog"] }),
         queryClient.invalidateQueries({ queryKey: financeKeys.summaries(business.id) }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(business.id) }),
         queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(business.id) }),
