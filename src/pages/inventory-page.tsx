@@ -13,7 +13,8 @@ import { formatMoney, formatQuantity, getStockState, type StockState } from "@/f
 import { useInventoryBatches, useInventoryCatalog, useInventoryMutations, useInventoryWriteOffs } from "@/features/inventory/inventory-queries"
 import type { InventoryWriteOffInput, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { ProductFormDialog } from "@/features/inventory/product-form-dialog"
-import { StockOperationDialog } from "@/features/inventory/stock-operation-dialog"\nimport { StockWriteOffDialog } from "@/features/inventory/stock-write-off-dialog"
+import { StockOperationDialog } from "@/features/inventory/stock-operation-dialog"
+import { StockWriteOffDialog } from "@/features/inventory/stock-write-off-dialog"
 import { ProductSupplierSummary, SupplierProductManagerDialog } from "@/features/purchasing/supplier-product-manager-dialog"
 
 function StockBadge({ state }: { state: StockState }) {
@@ -25,13 +26,15 @@ export function InventoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { role } = useBusiness()
   const { business, categories, products } = useInventoryCatalog()
-  const mutations = useInventoryMutations()\n  const writeOffs = useInventoryWriteOffs()
+  const mutations = useInventoryMutations()
+  const writeOffs = useInventoryWriteOffs()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("active")
   const [showProductForm, setShowProductForm] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [stockProduct, setStockProduct] = useState<Product | null>(null)\n  const [writeOffProduct, setWriteOffProduct] = useState<Product | null>(null)
+  const [stockProduct, setStockProduct] = useState<Product | null>(null)
+  const [writeOffProduct, setWriteOffProduct] = useState<Product | null>(null)
   const [supplierProduct, setSupplierProduct] = useState<Product | null>(null)
   const [showCategories, setShowCategories] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
@@ -69,7 +72,13 @@ export function InventoryPage() {
     setStockProduct(null)
   }
 
-  const recordWriteOff = async (input: InventoryWriteOffInput) => {\n    await mutations.recordWriteOff.mutateAsync(input)\n    setSuccessMessage(`Stock write-off recorded for ${writeOffProduct?.name ?? "the product"}.`)\n    setWriteOffProduct(null)\n  }\n\n  const isLoading = products.isLoading || categories.isLoading
+  const recordWriteOff = async (input: InventoryWriteOffInput) => {
+    await mutations.recordWriteOff.mutateAsync(input)
+    setSuccessMessage(`Stock write-off recorded for ${writeOffProduct?.name ?? "the product"}.`)
+    setWriteOffProduct(null)
+  }
+
+  const isLoading = products.isLoading || categories.isLoading
   const hasError = products.isError || categories.isError
 
   return (
@@ -139,14 +148,16 @@ export function InventoryPage() {
               <TableBody>{filteredProducts.map((product) => <ProductRow canManage={canManage} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} product={product} />)}</TableBody>
             </Table>
           </TableContainer>
-          <div className="grid gap-3 md:hidden">{filteredProducts.map((product) => <ProductCard canManage={canManage} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} product={product} />)}</div>
+          <div className="grid gap-3 md:hidden">{filteredProducts.map((product) => <ProductCard canManage={canManage} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} product={product} />)}</div>
         </>
       )}
 
       {(showProductForm || editingProduct) && business && <ProductFormDialog categories={categories.data ?? []} currency={business.currency} onClose={() => { setShowProductForm(false); setEditingProduct(null) }} onCreateCategory={async (input) => mutations.createCategory.mutateAsync(input)} onSubmit={saveProduct} product={editingProduct ?? undefined} />}
       {showCategories && <CategoryManagerDialog categories={categories.data ?? []} onClose={() => setShowCategories(false)} onCreate={async (input) => { await mutations.createCategory.mutateAsync(input) }} onUpdate={(id, input) => mutations.updateCategory.mutateAsync({ id, input })} />}
-      {stockProduct && <StockOperationDialog onClose={() => setStockProduct(null)} onSubmit={recordMovement} product={stockProduct} />}\n      {writeOffProduct && business && <StockWriteOffDialog currency={business.currency} onClose={() => setWriteOffProduct(null)} onSubmit={recordWriteOff} product={writeOffProduct} />}
-      {business && canManage && <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5"><div><h2 className="font-semibold">Stock write-off history</h2><p className="mt-1 text-sm text-muted-foreground">Items discarded because they expired, spoiled, were damaged, or went missing.</p></div>{writeOffs.isLoading ? <p className="text-sm text-muted-foreground">Loading write-off history…</p> : writeOffs.isError ? <p className="text-sm text-destructive">Write-off history is unavailable.</p> : writeOffs.data?.length ? <div className="overflow-x-auto"><Table><TableHead><tr><Th>Date</Th><Th>Product</Th><Th>Reason</Th><Th align="right">Quantity</Th><Th align="right">Recorded loss</Th></tr></TableHead><TableBody>{writeOffs.data.map((item) => <TableRow key={item.id}><Td><span className="whitespace-nowrap">{new Date(item.createdAt).toLocaleString()}</span></Td><Td><span className="font-medium">{item.productName}</span>{item.notes && <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.notes}</p>}</Td><Td className="capitalize">{item.reason === "lost" ? "Lost / missing" : item.reason}</Td><Td align="right">{formatQuantity(item.quantity)} {item.baseUnit}</Td><Td align="right">{item.costKnown && item.totalCost !== null ? formatMoney(item.totalCost, business.currency) : "Cost unknown"}</Td></TableRow>)}</Table></div> : <p className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">No stock write-offs have been recorded.</p>}</section>}\n      {supplierProduct && <SupplierProductManagerDialog onClose={() => setSupplierProduct(null)} productId={supplierProduct.id} productName={supplierProduct.name} />}
+      {stockProduct && <StockOperationDialog onClose={() => setStockProduct(null)} onSubmit={recordMovement} product={stockProduct} />}
+      {writeOffProduct && business && <StockWriteOffDialog currency={business.currency} onClose={() => setWriteOffProduct(null)} onSubmit={recordWriteOff} product={writeOffProduct} />}
+      {business && canManage && <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5"><div><h2 className="font-semibold">Stock write-off history</h2><p className="mt-1 text-sm text-muted-foreground">Items discarded because they expired, spoiled, were damaged, or went missing.</p></div>{writeOffs.isLoading ? <p className="text-sm text-muted-foreground">Loading write-off history…</p> : writeOffs.isError ? <p className="text-sm text-destructive">Write-off history is unavailable.</p> : writeOffs.data?.length ? <div className="overflow-x-auto"><Table><TableHead><tr><Th>Date</Th><Th>Product</Th><Th>Reason</Th><Th align="right">Quantity</Th><Th align="right">Recorded loss</Th></tr></TableHead><TableBody>{writeOffs.data.map((item) => <TableRow key={item.id}><Td><span className="whitespace-nowrap">{new Date(item.createdAt).toLocaleString()}</span></Td><Td><span className="font-medium">{item.productName}</span>{item.notes && <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.notes}</p>}</Td><Td className="capitalize">{item.reason === "lost" ? "Lost / missing" : item.reason}</Td><Td align="right">{formatQuantity(item.quantity)} {item.baseUnit}</Td><Td align="right">{item.costKnown && item.totalCost !== null ? formatMoney(item.totalCost, business.currency) : "Cost unknown"}</Td></TableRow>)}</Table></div> : <p className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">No stock write-offs have been recorded.</p>}</section>}
+      {supplierProduct && <SupplierProductManagerDialog onClose={() => setSupplierProduct(null)} productId={supplierProduct.id} productName={supplierProduct.name} />}
     </section>
   )
 }
@@ -168,11 +179,11 @@ function ProductRow({ product, currency, canManage, onEdit, onStock, onWriteOff,
     <Td align="right">{formatMoney(product.sellingPrice, currency)}</Td>
     <Td align="right" className="font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</Td>
     <Td><StockBadge state={stockState} /></Td>
-    <Td><div className="flex justify-end gap-2"><Button asChild size="sm" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History aria-hidden="true" className="mr-1.5 size-3.5" />History</Link></Button>{canManage && <><Button aria-label={`Manage suppliers for ${product.name}`} onClick={onManageSuppliers} size="sm" variant="outline">Suppliers</Button><Button aria-label={`Manage stock for ${product.name}`} onClick={onStock} size="sm" variant="outline"><ArrowUpDown className="mr-1.5 size-3.5" />Stock</Button><Button aria-label={`Write off stock for ${product.name}`} onClick={onWriteOff} size="sm" variant="outline">Write off</Button><Button aria-label={`Edit ${product.name}` onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button></>}</div></Td>
+    <Td><div className="flex justify-end gap-2"><Button asChild size="sm" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History aria-hidden="true" className="mr-1.5 size-3.5" />History</Link></Button>{canManage && <><Button aria-label={`Manage suppliers for ${product.name}`} onClick={onManageSuppliers} size="sm" variant="outline">Suppliers</Button><Button aria-label={`Manage stock for ${product.name}`} onClick={onStock} size="sm" variant="outline"><ArrowUpDown className="mr-1.5 size-3.5" />Stock</Button><Button aria-label={`Write off stock for ${product.name}`} onClick={onWriteOff} size="sm" variant="outline">Write off</Button><Button aria-label={`Edit ${product.name}`} onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button></>}</div></Td>
   </TableRow>
 }
 
 function ProductCard({ product, currency, canManage, onEdit, onStock, onWriteOff, onManageSuppliers }: { product: Product; currency: string; canManage: boolean; onEdit: () => void; onStock: () => void; onWriteOff: () => void; onManageSuppliers: () => void }) {
   const stockState = getStockState(product.currentQuantity, product.lowStockThreshold)
-  return <article className={`rounded-lg border border-border bg-card p-4 ${!product.isActive ? "opacity-60" : ""}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold">{product.name}</h2><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"} · {product.categoryName ?? "Uncategorized"}</p></div>{canManage && <Button aria-label={`Edit ${product.name}`} className="shrink-0" onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button>}</div><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-muted-foreground">Selling price</p><p className="mt-1 font-medium">{formatMoney(product.sellingPrice, currency)} / {product.baseUnit}</p></div><div><p className="text-xs text-muted-foreground">Quantity</p><p className="mt-1 font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</p></div></div><p className="mt-3 text-xs text-muted-foreground">Purchased as: 1 {product.purchaseUnit} = {formatQuantity(product.purchaseConversionQuantity)} {product.baseUnit}</p><BatchSummary currency={currency} product={product} /><ProductSupplierSummary onManage={onManageSuppliers} productId={product.id} /><div className="mt-4 flex items-center justify-between"><StockBadge state={stockState} />{!product.isActive && <span className="text-xs text-muted-foreground">Inactive</span>}</div><div className="mt-4 grid grid-cols-2 gap-2"><Button asChild className="w-full" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History className="mr-2 size-4" />History</Link></Button>{canManage && <Button className="w-full" onClick={onStock} variant="outline"><ArrowUpDown className="mr-2 size-4" />Manage stock</Button><Button className="w-full" onClick={onWriteOff} variant="outline">Write off stock</Button>}</div></article>
+  return <article className={`rounded-lg border border-border bg-card p-4 ${!product.isActive ? "opacity-60" : ""}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold">{product.name}</h2><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"} · {product.categoryName ?? "Uncategorized"}</p></div>{canManage && <Button aria-label={`Edit ${product.name}`} className="shrink-0" onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button>}</div><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-muted-foreground">Selling price</p><p className="mt-1 font-medium">{formatMoney(product.sellingPrice, currency)} / {product.baseUnit}</p></div><div><p className="text-xs text-muted-foreground">Quantity</p><p className="mt-1 font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</p></div></div><p className="mt-3 text-xs text-muted-foreground">Purchased as: 1 {product.purchaseUnit} = {formatQuantity(product.purchaseConversionQuantity)} {product.baseUnit}</p><BatchSummary currency={currency} product={product} /><ProductSupplierSummary onManage={onManageSuppliers} productId={product.id} /><div className="mt-4 flex items-center justify-between"><StockBadge state={stockState} />{!product.isActive && <span className="text-xs text-muted-foreground">Inactive</span>}</div><div className="mt-4 grid grid-cols-2 gap-2"><Button asChild className="w-full" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History className="mr-2 size-4" />History</Link></Button>{canManage && <><Button className="w-full" onClick={onStock} variant="outline"><ArrowUpDown className="mr-2 size-4" />Manage stock</Button><Button className="w-full" onClick={onWriteOff} variant="outline">Write off stock</Button></>}</div></article>
 }
