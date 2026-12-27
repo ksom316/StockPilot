@@ -4,8 +4,8 @@ const serviceMocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), update:
 
 vi.mock("@/lib/supabase", () => ({ supabase: { from: serviceMocks.from, rpc: serviceMocks.rpc } }))
 
-import { createProduct, fetchInventoryMovements, fetchProducts, recordStockMovement, updateProduct } from "@/features/inventory/inventory-service"
-import type { ProductInput } from "@/features/inventory/inventory-types"
+import { createProduct, fetchInventoryMovements, fetchInventoryWriteOffs, fetchProducts, recordInventoryWriteOff, recordStockMovement, updateProduct } from "@/features/inventory/inventory-service"
+import type { InventoryWriteOffInput, ProductInput } from "@/features/inventory/inventory-types"
 
 const input: ProductInput = {
   name: "USB Cable",
@@ -96,5 +96,69 @@ describe("inventory service product writes", () => {
       p_source_reference: null,
     })
     expect(serviceMocks.update).not.toHaveBeenCalled()
+  })
+})
+
+
+describe("inventory write-off service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    serviceMocks.rpc.mockResolvedValue({ error: null })
+  })
+
+  const writeOff: InventoryWriteOffInput = {
+    productId: "product-1",
+    quantity: "5.5",
+    reason: "spoiled",
+    notes: "Damaged during storage",
+    batchAllocations: [
+      { batchId: "batch-a", quantity: "2" },
+      { batchId: "batch-b", quantity: "3.5" },
+    ],
+    requestId: "request-1",
+  }
+
+  it("records the total and each selected batch through the atomic write-off RPC", async () => {
+    await recordInventoryWriteOff(writeOff)
+    expect(serviceMocks.rpc).toHaveBeenCalledWith("record_inventory_write_off", {
+      p_product_id: "product-1",
+      p_quantity: "5.5",
+      p_reason: "spoiled",
+      p_notes: "Damaged during storage",
+      p_batch_allocations: [
+        { batch_id: "batch-a", quantity: "2" },
+        { batch_id: "batch-b", quantity: "3.5" },
+      ],
+      p_request_id: "request-1",
+    })
+    expect(serviceMocks.update).not.toHaveBeenCalled()
+  })
+
+  it("turns stale batch or stock errors into a useful message", async () => {
+    serviceMocks.rpc.mockResolvedValueOnce({ error: { code: "23514", message: "not enough" } })
+    await expect(recordInventoryWriteOff(writeOff)).rejects.toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      message: expect.stringContaining("selected batch"),
+    })
+  })
+
+  it("loads write-off history scoped to the selected business", async () => {
+    const order = vi.fn().mockResolvedValue({
+      data: [{
+        id: "write-off-1", product_id: "product-1", quantity_text: "2.5", reason: "expired",
+        notes: null, total_cost_text: "25.0000", cost_known: true, created_at: "2026-12-27T12:00:00Z",
+        products: { name: "Finished Goods", base_unit: "piece" },
+      }],
+      error: null,
+    })
+    const businessEq = vi.fn().mockReturnValue({ order })
+    const select = vi.fn().mockReturnValue({ eq: businessEq })
+    serviceMocks.from.mockReturnValue({ select })
+
+    const rows = await fetchInventoryWriteOffs("business-1")
+
+    expect(serviceMocks.from).toHaveBeenCalledWith("inventory_write_offs")
+    expect(businessEq).toHaveBeenCalledWith("business_id", "business-1")
+    expect(rows[0]).toMatchObject({ productName: "Finished Goods", quantity: "2.5", totalCost: "25.0000", costKnown: true })
   })
 })
