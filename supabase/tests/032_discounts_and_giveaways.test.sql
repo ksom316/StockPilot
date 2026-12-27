@@ -111,6 +111,13 @@ select is(
  50.0000::numeric,
  'known giveaway cost is recorded as a promotional expense'
 );
+select throws_ok(
+ format('select public.void_expense(%L,%L)',
+   (select expense_id from public.inventory_giveaways where request_id='50000000-0000-0000-0000-000000003201')::text,
+   'Incorrectly void giveaway expense'),
+ '23514','Giveaway expenses cannot be edited or voided independently',
+ 'a giveaway expense cannot be voided without reversing the giveaway'
+);
 select is(
  (select remaining_quantity from public.inventory_batches where id=current_setting('test.giveaway_batch_a')::uuid),
  3.000::numeric,
