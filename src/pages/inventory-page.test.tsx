@@ -8,6 +8,8 @@ const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryCatalog: inventoryMocks.useCatalog,
   useInventoryMutations: inventoryMocks.useMutations,
+  useInventoryBatches: () => queryResult([]),
+  useInventoryBatchCatalog: () => queryResult({}),
 }))
 
 import { InventoryPage } from "@/pages/inventory-page"
