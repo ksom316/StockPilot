@@ -13,7 +13,7 @@ import { findPossibleDuplicate } from "@/features/customers/customer-filters"
 import type { BasicCustomer } from "@/features/customers/customer-types"
 import { formatQuantity } from "@/features/inventory/inventory-format"
 import { parseDatabaseQuantity, parseQuantity } from "@/features/inventory/inventory-decimal"
-import { useInventoryProducts } from "@/features/inventory/inventory-queries"
+import { useInventoryBatchCatalog, useInventoryProducts } from "@/features/inventory/inventory-queries"
 import type { Product } from "@/features/inventory/inventory-types"
 import { calculateSaleLineTotal, calculateSaleTotal, formatSaleMoney, parseSalePrice } from "@/features/sales/sales-money"
 import { useRecordSale } from "@/features/sales/sales-queries"
@@ -27,6 +27,7 @@ interface CartLine {
   unitPrice: string
   sellingUnit: string
   sellingConversionQuantity: string
+  batchAllocations: Array<{ batchId: string; quantity: string }>
 }
 
 function sellingOptions(product: Product) {
@@ -55,6 +56,8 @@ export function SalesCheckoutPage() {
   const customerMutations = useCustomerMutations()
   const products = useInventoryProducts()
   const recordSale = useRecordSale()
+  const trackedProductIds = useMemo(() => (products.data ?? []).filter((product) => product.isActive && product.batchTracked).map((product) => product.id), [products.data])
+  const batchCatalog = useInventoryBatchCatalog(trackedProductIds)
   const [search, setSearch] = useState("")
   const [selectedProductId, setSelectedProductId] = useState("")
   const [quantity, setQuantity] = useState("1")
@@ -161,6 +164,7 @@ export function SalesCheckoutPage() {
       unitPrice: parsedPrice.value,
       sellingUnit: selectedOption?.unit ?? selectedProduct.baseUnit,
       sellingConversionQuantity: selectedOption?.conversionQuantity ?? "1",
+      batchAllocations: existing?.batchAllocations ?? [],
     }
     const nextCart = existing
       ? cart.map((item) => item.productId === line.productId ? line : item)
@@ -239,7 +243,7 @@ export function SalesCheckoutPage() {
     submissionLock.current = true
     try {
       const recorded = await recordSale.mutateAsync({
-        items: cart.map((line) => ({ product_id: line.productId, quantity: line.quantity, unit_price: line.unitPrice, ...(line.sellingUnit !== activeProducts.find((product) => product.id === line.productId)?.baseUnit ? { selling_unit: line.sellingUnit } : {}) })),
+        items: cart.map((line) => ({ product_id: line.productId, quantity: line.quantity, unit_price: line.unitPrice, ...(line.sellingUnit !== activeProducts.find((product) => product.id === line.productId)?.baseUnit ? { selling_unit: line.sellingUnit } : {}), ...(activeProducts.find((product) => product.id === line.productId)?.batchTracked ? { batch_allocations: line.batchAllocations } : {}) })),
         notes: notes.trim() || null,
         customerId: customersEnabled ? customerId || null : null,
         salesChannel,
@@ -302,7 +306,7 @@ export function SalesCheckoutPage() {
             {cart.length === 0 ? <div className="mt-5 rounded-lg border border-dashed border-border p-6 text-center"><p className="font-medium">Your sale is empty</p><p className="mt-1 text-sm text-muted-foreground">Add a product to begin.</p></div> : <ul aria-label="Items in current sale" className="mt-4 divide-y divide-border">{cart.map((line) => {
               const liveProduct = activeProducts.find((product) => product.id === line.productId)
               const lineTotal = calculateSaleLineTotal(line.quantity, line.unitPrice)
-              return <li className="py-4 first:pt-0" key={line.productId}><div className="flex flex-col gap-3 sm:flex-row sm:items-start"><div className="min-w-0 flex-1"><button className="break-words text-left font-medium text-primary hover:underline" onClick={() => editLine(line)} type="button">{line.name}</button><p className="mt-0.5 text-xs text-muted-foreground">SKU {line.sku}</p><p className="mt-2 text-sm text-muted-foreground">{line.quantity} {line.sellingUnit} × {formatSaleMoney(line.unitPrice, business?.currency ?? "USD")} = <span className="font-medium text-foreground">{lineTotal === null ? "—" : formatSaleMoney(lineTotal, business?.currency ?? "USD")}</span></p><p className="mt-1 text-xs text-muted-foreground">{liveProduct ? `${formatQuantity(liveProduct.currentQuantity)} ${liveProduct.baseUnit} available` : "Product no longer active"}</p></div><div className="flex shrink-0 gap-2"><Button aria-label={`Remove ${line.name}`} onClick={() => removeLine(line.productId)} size="sm" variant="outline"><Trash2 aria-hidden="true" className="size-4" /><span className="sr-only">Remove</span></Button></div></div></li>
+              return <li className="py-4 first:pt-0" key={line.productId}><div className="flex flex-col gap-3 sm:flex-row sm:items-start"><div className="min-w-0 flex-1"><button className="break-words text-left font-medium text-primary hover:underline" onClick={() => editLine(line)} type="button">{line.name}</button><p className="mt-0.5 text-xs text-muted-foreground">SKU {line.sku}</p><p className="mt-2 text-sm text-muted-foreground">{line.quantity} {line.sellingUnit} × {formatSaleMoney(line.unitPrice, business?.currency ?? "USD")} = <span className="font-medium text-foreground">{lineTotal === null ? "—" : formatSaleMoney(lineTotal, business?.currency ?? "USD")}</span></p><p className="mt-1 text-xs text-muted-foreground">{liveProduct ? `${formatQuantity(liveProduct.currentQuantity)} ${liveProduct.baseUnit} available` : "Product no longer active"}</p>{liveProduct?.batchTracked && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-sm font-medium">Select batches sold</p>{batchCatalog.isLoading ? <p className="mt-2 text-xs text-muted-foreground">Loading batches…</p> : (batchCatalog.data?.[line.productId] ?? []).map((batch) => <label className="mt-2 grid grid-cols-[1fr_100px] items-center gap-2 text-sm" key={batch.batchId}><span>{batch.label}<span className="block text-xs text-muted-foreground">{batch.remainingQuantity} {liveProduct.baseUnit} available</span></span><input aria-label={"Quantity from " + batch.label} className="h-9 rounded-md border border-border bg-background px-2" inputMode="decimal" min="0" max={batch.remainingQuantity} onChange={(event) => setCart((current) => current.map((item) => item.productId === line.productId ? { ...item, batchAllocations: [...item.batchAllocations.filter((allocation) => allocation.batchId !== batch.batchId), ...(event.target.value ? [{ batchId: batch.batchId, quantity: event.target.value }] : [])] } : item))} placeholder="0" type="number" value={line.batchAllocations.find((allocation) => allocation.batchId === batch.batchId)?.quantity ?? ""} /></label>)}<p className="mt-2 text-xs text-muted-foreground">Allocated {line.batchAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0).toFixed(3)} / {(Number(line.quantity) * Number(line.sellingConversionQuantity)).toFixed(3)} {liveProduct.baseUnit}. Quantities must match.</p></div>}</div><div className="flex shrink-0 gap-2"><Button aria-label={`Remove ${line.name}`} onClick={() => removeLine(line.productId)} size="sm" variant="outline"><Trash2 aria-hidden="true" className="size-4" /><span className="sr-only">Remove</span></Button></div></div></li>
             })}</ul>}
             <label className="mt-4 block space-y-1.5"><span className="text-sm font-medium">Sale note <span className="font-normal text-muted-foreground">(optional)</span></span><textarea className="min-h-20 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" maxLength={2000} onChange={(event) => setNotes(event.target.value)} placeholder="Add a note for this sale" value={notes} /></label>
             <dl className="mt-5 border-t border-border pt-4"><div className="flex items-center justify-between"><dt className="text-sm text-muted-foreground">Subtotal</dt><dd className="text-lg font-semibold tabular-nums">{total === null ? "—" : formatSaleMoney(total, business?.currency ?? "USD")}</dd></div><div className="mt-1 flex items-center justify-between text-xs text-muted-foreground"><dt>Total</dt><dd>{total === null ? "—" : formatSaleMoney(total, business?.currency ?? "USD")}</dd></div></dl>
