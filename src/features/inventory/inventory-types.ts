@@ -4,7 +4,7 @@ export interface Category {
   description: string | null
 }
 
-export interface Product {
+export interface InventoryBatch {\n  batchId: string\n  label: string\n  sourceType: string\n  receivedAt: string\n  initialQuantity: string\n  remainingQuantity: string\n  unitCost: string | null\n  costKnown: boolean\n}\n\nexport interface Product {
   id: string
   businessId: string
   categoryId: string | null
