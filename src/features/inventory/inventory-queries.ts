@@ -23,10 +23,21 @@ export const inventoryKeys = {
   categories: (businessId: string) => ["inventory", businessId, "categories"] as const,
   products: (businessId: string) => ["inventory", businessId, "products"] as const,
   movements: (businessId: string) => ["inventory", businessId, "movements"] as const,
-  batches: (businessId: string, productId: string) => ["inventory", businessId, "batches", productId] as const,\n  writeOffs: (businessId: string) => ["inventory", businessId, "write-offs"] as const,
+  batches: (businessId: string, productId: string) => ["inventory", businessId, "batches", productId] as const,
+  writeOffs: (businessId: string) => ["inventory", businessId, "write-offs"] as const,
 }
 
-export function useInventoryWriteOffs() {\n  const { business } = useBusiness()\n  const businessId = business?.id ?? ""\n  return useQuery({\n    queryKey: inventoryKeys.writeOffs(businessId),\n    queryFn: () => fetchInventoryWriteOffs(businessId),\n    enabled: Boolean(businessId),\n  })\n}\n\nexport function useInventoryMovements() {
+export function useInventoryWriteOffs() {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  return useQuery({
+    queryKey: inventoryKeys.writeOffs(businessId),
+    queryFn: () => fetchInventoryWriteOffs(businessId),
+    enabled: Boolean(businessId),
+  })
+}
+
+export function useInventoryMovements() {
   const { business } = useBusiness()
   const businessId = business?.id ?? ""
   return useQuery({
@@ -103,7 +114,16 @@ export function useInventoryMutations() {
     updateProduct: useMutation({ mutationFn: ({ id, input }: { id: string; input: ProductInput }) => updateProduct(id, input), onSuccess: invalidateProducts }),
     createCategory: useMutation({ mutationFn: (input: CategoryInput) => createCategory(businessId, input), onSuccess: invalidateCategories }),
     updateCategory: useMutation({ mutationFn: ({ id, input }: { id: string; input: CategoryInput }) => updateCategory(id, input), onSuccess: invalidateCategoryName }),
-    recordWriteOff: useMutation({\n      mutationFn: (input: InventoryWriteOffInput) => recordInventoryWriteOff(input),\n      onSuccess: async () => Promise.all([\n        invalidateProducts(),\n        queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(businessId) }),\n        queryClient.invalidateQueries({ queryKey: inventoryKeys.writeOffs(businessId) }),\n        queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),\n      ]),\n    }),\n    recordMovement: useMutation({
+    recordWriteOff: useMutation({
+      mutationFn: (input: InventoryWriteOffInput) => recordInventoryWriteOff(input),
+      onSuccess: async () => Promise.all([
+        invalidateProducts(),
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(businessId) }),
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.writeOffs(businessId) }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),
+      ]),
+    }),
+    recordMovement: useMutation({
       mutationFn: (input: StockMovementInput) => recordStockMovement(input),
       onSuccess: async () => {
         await Promise.all([
