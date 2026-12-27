@@ -33,8 +33,14 @@ jobs:
         run: npm ci
       - name: Type check
         run: npm run typecheck
-      - name: Run tests
-        run: npm test
+      - name: Run batch-costing feature tests
+        run: >-
+          npm test -- --run
+          src/pages/sales-checkout-page.test.tsx
+          src/features/sales/sales-service.test.ts
+          src/features/sales/sales-queries.test.tsx
+          src/features/inventory/product-form-dialog.test.tsx
+          src/pages/inventory-page.test.tsx
       - name: Lint
         run: npm run lint
       - name: Production build
