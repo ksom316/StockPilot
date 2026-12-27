@@ -455,7 +455,7 @@ exception when others then
 end;
 $basis$;
 
-revoke all on function public.record_sale(jsonb,text,uuid,text,text) from public, anon, authenticated;
+-- Keep the established record_sale grant for existing clients; its stock-out movement uses FIFO.
 revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text) from public, anon, authenticated;
 grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
 
