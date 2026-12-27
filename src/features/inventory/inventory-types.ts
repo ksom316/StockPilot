@@ -111,3 +111,17 @@ export interface InventoryWriteOffInput {
   batchAllocations: InventoryWriteOffAllocationInput[]
   requestId: string
 }
+
+
+export interface InventoryWriteOff {
+  id: string
+  productId: string
+  productName: string
+  quantity: string
+  baseUnit: string
+  reason: InventoryWriteOffReason
+  notes: string | null
+  totalCost: string | null
+  costKnown: boolean
+  createdAt: string
+}
