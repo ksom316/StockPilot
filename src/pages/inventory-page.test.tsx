@@ -8,7 +8,8 @@ const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryCatalog: inventoryMocks.useCatalog,
-  useInventoryMutations: inventoryMocks.useMutations,\n  useInventoryWriteOffs: inventoryMocks.useWriteOffs,
+  useInventoryMutations: inventoryMocks.useMutations,
+  useInventoryWriteOffs: inventoryMocks.useWriteOffs,
   useInventoryBatches: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useInventoryBatchCatalog: () => ({ data: {}, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
@@ -43,7 +44,8 @@ function renderInventory(role: "owner" | "manager" | "employee" | "cashier" = "o
 describe("InventoryPage", () => {
   beforeEach(() => {
     inventoryMocks.useCatalog.mockReturnValue({ business: testBusiness, categories: queryResult(categories), products: queryResult(products) })
-    inventoryMocks.useWriteOffs.mockReturnValue(queryResult([]))\n    inventoryMocks.useMutations.mockReturnValue({
+    inventoryMocks.useWriteOffs.mockReturnValue(queryResult([]))
+    inventoryMocks.useMutations.mockReturnValue({
       createProduct: { mutateAsync: vi.fn() }, updateProduct: { mutateAsync: vi.fn() },
       createCategory: { mutateAsync: vi.fn() }, updateCategory: { mutateAsync: vi.fn() },
       recordMovement: { mutateAsync: vi.fn() }, recordWriteOff: { mutateAsync: vi.fn() },
@@ -120,6 +122,7 @@ describe("InventoryPage", () => {
     expect(screen.queryByRole("button", { name: /add product/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /categories/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /edit barcode scanner/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /manage stock/i })).not.toBeInTheDocument()\n    expect(screen.queryByRole("button", { name: /write off stock/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /manage stock/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /write off stock/i })).not.toBeInTheDocument()
   })
 })
