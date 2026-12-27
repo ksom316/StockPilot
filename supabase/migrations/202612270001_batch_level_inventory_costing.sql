@@ -1,0 +1,469 @@
+-- Batch-level finished inventory valuation and selectable sales allocations.
+-- Existing on-hand stock is kept as one clearly-labelled opening lot because
+-- historical sales cannot reliably be attributed to individual old production runs.
+
+create table public.inventory_batches (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  product_id uuid not null,
+  source_type text not null check (source_type in ('opening', 'production', 'purchasing', 'manual', 'system')),
+  source_reference uuid,
+  label text not null check (length(btrim(label)) between 1 and 200),
+  received_at timestamptz not null default now(),
+  initial_quantity numeric(18,3) not null check (initial_quantity > 0),
+  remaining_quantity numeric(18,3) not null check (remaining_quantity >= 0 and remaining_quantity <= initial_quantity),
+  unit_cost numeric(19,4),
+  cost_known boolean not null,
+  created_at timestamptz not null default now(),
+  constraint inventory_batches_cost_check check (
+    (cost_known and unit_cost is not null and unit_cost >= 0)
+    or (not cost_known and unit_cost is null)
+  ),
+  constraint inventory_batches_product_fk foreign key (business_id, product_id)
+    references public.products (business_id, id) on delete restrict,
+  constraint inventory_batches_id_business_key unique (business_id, id)
+);
+
+create index inventory_batches_available_idx
+  on public.inventory_batches (business_id, product_id, received_at, id)
+  where remaining_quantity > 0;
+
+create unique index inventory_batches_source_key
+  on public.inventory_batches (business_id, product_id, source_type, source_reference)
+  where source_reference is not null;
+
+create table public.sale_item_batch_allocations (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  sale_id uuid not null,
+  sale_item_id uuid not null references public.sale_items(id) on delete restrict,
+  product_id uuid not null,
+  batch_id uuid not null,
+  quantity numeric(18,3) not null check (quantity > 0),
+  unit_cost_snapshot numeric(19,4),
+  total_cost_snapshot numeric(19,4),
+  revenue_snapshot numeric(19,4) not null check (revenue_snapshot >= 0),
+  profit_snapshot numeric(19,4),
+  created_at timestamptz not null default now(),
+  constraint sale_batch_allocation_cost_check check (
+    (unit_cost_snapshot is null and total_cost_snapshot is null and profit_snapshot is null)
+    or (unit_cost_snapshot is not null and total_cost_snapshot is not null
+      and unit_cost_snapshot >= 0 and total_cost_snapshot >= 0)
+  ),
+  constraint sale_batch_allocation_sale_fk foreign key (business_id, sale_id)
+    references public.sales (business_id, id) on delete restrict,
+  constraint sale_batch_allocation_product_fk foreign key (business_id, product_id)
+    references public.products (business_id, id) on delete restrict,
+  constraint sale_batch_allocation_batch_fk foreign key (business_id, batch_id)
+    references public.inventory_batches (business_id, id) on delete restrict
+);
+
+create index sale_item_batch_allocations_sale_idx
+  on public.sale_item_batch_allocations (sale_id, sale_item_id);
+create index sale_item_batch_allocations_batch_idx
+  on public.sale_item_batch_allocations (batch_id, created_at);
+
+alter table public.inventory_batches enable row level security;
+alter table public.sale_item_batch_allocations enable row level security;
+revoke all on public.inventory_batches, public.sale_item_batch_allocations from public, anon, authenticated;
+grant select on public.inventory_batches, public.sale_item_batch_allocations to authenticated;
+
+create policy inventory_batches_select_member
+on public.inventory_batches for select to authenticated
+using ((select private.is_active_business_member(business_id)));
+
+create policy sale_batch_allocations_select_member
+on public.sale_item_batch_allocations for select to authenticated
+using ((select private.is_active_business_member(business_id)));
+
+-- All stock already on hand becomes one opening lot. We do not pretend that
+-- old sales can be mapped to individual production sessions.
+insert into public.inventory_batches (
+  business_id, product_id, source_type, label, initial_quantity,
+  remaining_quantity, unit_cost, cost_known
+)
+select
+  product.business_id,
+  product.id,
+  'opening',
+  'Existing stock',
+  product.current_quantity,
+  product.current_quantity,
+  case when product.cost_source::text = 'unknown' then null else product.cost_price end,
+  product.cost_source::text <> 'unknown'
+from public.products product
+where product.current_quantity > 0;
+
+create or replace function private.apply_inventory_batch_movement()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_product public.products%rowtype;
+  v_batch record;
+  v_left numeric(18,3);
+  v_take numeric(18,3);
+  v_unit_cost numeric(19,4);
+  v_cost_known boolean;
+  v_label text;
+  v_source text;
+  v_material_count bigint;
+  v_costed_count bigint;
+  v_material_cost numeric(19,4);
+  v_expense_cost numeric(19,4);
+  v_sale_item public.sale_items%rowtype;
+  v_revenue numeric(19,4);
+begin
+  if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') = 'manual' then
+    return new;
+  end if;
+
+  select * into v_product
+  from public.products
+  where id = new.product_id and business_id = new.business_id;
+
+  if not found then
+    raise exception 'The inventory product for this movement was not found' using errcode = '23503';
+  end if;
+
+  if new.quantity > 0 then
+    v_unit_cost := null;
+    v_cost_known := false;
+    v_source := new.source_type::text;
+    v_label := case
+      when v_source = 'production' then 'Production batch'
+      when v_source = 'purchasing' then 'Purchase receipt'
+      when v_source = 'manual' then 'Manual stock addition'
+      else 'Stock addition'
+    end;
+
+    if v_source = 'production' and new.movement_type = 'stock_in' then
+      select count(*), count(item.total_cost_snapshot),
+        coalesce(sum(item.total_cost_snapshot), 0)::numeric(19,4)
+      into v_material_count, v_costed_count, v_material_cost
+      from public.production_batch_ingredients item
+      where item.batch_id = new.source_reference
+        and item.business_id = new.business_id;
+
+      select coalesce(sum(expense.amount), 0)::numeric(19,4)
+      into v_expense_cost
+      from public.expenses expense
+      where expense.production_batch_id = new.source_reference
+        and expense.business_id = new.business_id
+        and not expense.voided;
+
+      if v_material_count > 0 and v_material_count = v_costed_count then
+        v_unit_cost := round((v_material_cost + coalesce(v_expense_cost, 0)) / new.quantity, 4);
+        v_cost_known := true;
+      end if;
+      select 'Production · ' || product.name into v_label
+      from public.production_batches batch
+      join public.recipes recipe on recipe.id = batch.recipe_id and recipe.business_id = batch.business_id
+      join public.products product on product.id = recipe.product_id and product.business_id = recipe.business_id
+      where batch.id = new.source_reference and batch.business_id = new.business_id;
+
+    elsif v_source = 'purchasing' then
+      select item.unit_cost into v_unit_cost
+      from public.purchase_items item
+      where item.purchase_id = new.source_reference
+        and item.product_id = new.product_id
+        and item.business_id = new.business_id
+      limit 1;
+      v_cost_known := v_unit_cost is not null;
+      select 'Purchase · ' || coalesce(purchase.supplier_name, purchase.purchase_reference)
+      into v_label
+      from public.purchases purchase
+      where purchase.id = new.source_reference and purchase.business_id = new.business_id;
+
+    elsif v_product.cost_source::text <> 'unknown' then
+      v_unit_cost := v_product.cost_price;
+      v_cost_known := true;
+    end if;
+
+    insert into public.inventory_batches (
+      business_id, product_id, source_type, source_reference, label,
+      initial_quantity, remaining_quantity, unit_cost, cost_known, received_at
+    ) values (
+      new.business_id, new.product_id,
+      case when v_source in ('production','purchasing','manual','system') then v_source else 'system' end,
+      new.source_reference,
+      coalesce(nullif(v_label, ''), v_product.name || ' stock'),
+      new.quantity, new.quantity, v_unit_cost, v_cost_known, new.created_at
+    )
+    on conflict (business_id, product_id, source_type, source_reference)
+      where source_reference is not null
+    do nothing;
+
+    return new;
+  end if;
+
+  if new.quantity >= 0 then
+    return new;
+  end if;
+
+  v_left := abs(new.quantity);
+  if new.source_type::text = 'sales' and new.source_reference is not null then
+    select * into v_sale_item
+    from public.sale_items
+    where sale_id = new.source_reference
+      and product_id = new.product_id
+      and business_id = new.business_id;
+    if not found then
+      raise exception 'The sale item for this stock movement was not found' using errcode = '23503';
+    end if;
+  end if;
+
+  for v_batch in
+    select batch.*
+    from public.inventory_batches batch
+    where batch.business_id = new.business_id
+      and batch.product_id = new.product_id
+      and batch.remaining_quantity > 0
+    order by batch.received_at, batch.id
+    for update
+  loop
+    exit when v_left <= 0;
+    v_take := least(v_left, v_batch.remaining_quantity);
+    update public.inventory_batches
+    set remaining_quantity = remaining_quantity - v_take
+    where id = v_batch.id;
+
+    if new.source_type::text = 'sales' and new.source_reference is not null then
+      v_revenue := round(v_sale_item.line_total * v_take / nullif(v_sale_item.inventory_quantity, 0), 4);
+      insert into public.sale_item_batch_allocations (
+        business_id, sale_id, sale_item_id, product_id, batch_id, quantity,
+        unit_cost_snapshot, total_cost_snapshot, revenue_snapshot, profit_snapshot
+      ) values (
+        new.business_id, new.source_reference, v_sale_item.id, new.product_id,
+        v_batch.id, v_take, v_batch.unit_cost,
+        case when v_batch.cost_known then round(v_take * v_batch.unit_cost, 4) else null end,
+        v_revenue,
+        case when v_batch.cost_known then round(v_revenue - (v_take * v_batch.unit_cost), 4) else null end
+      );
+    end if;
+
+    v_left := v_left - v_take;
+  end loop;
+
+  if v_left > 0 then
+    raise exception 'Not enough batch stock is available for this movement' using errcode = '23514';
+  end if;
+
+  if new.source_type::text = 'sales' and new.source_reference is not null then
+    update public.sale_items item
+    set estimated_unit_cost_basis = (
+          select case when bool_and(allocation.unit_cost_snapshot is not null)
+            then round(sum(allocation.total_cost_snapshot) / nullif(sum(allocation.quantity), 0), 4)
+            else null end
+          from public.sale_item_batch_allocations allocation
+          where allocation.sale_item_id = item.id
+        ),
+        estimated_cost_source = case
+          when exists (
+            select 1 from public.sale_item_batch_allocations allocation
+            where allocation.sale_item_id = item.id and allocation.unit_cost_snapshot is not null
+          ) then 'weighted_average'::public.product_cost_source
+          else null
+        end
+    where item.id = v_sale_item.id;
+  end if;
+
+  return new;
+end;
+$basis$;
+
+create trigger inventory_movements_apply_batch_lots
+after insert on public.inventory_movements
+for each row execute function private.apply_inventory_batch_movement();
+
+create or replace function public.get_product_inventory_batches(
+  p_business_id uuid,
+  p_product_id uuid
+)
+returns table (
+  batch_id uuid,
+  label text,
+  source_type text,
+  received_at timestamptz,
+  initial_quantity numeric,
+  remaining_quantity numeric,
+  unit_cost numeric,
+  cost_known boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $basis$
+begin
+  if auth.uid() is null
+    or private.active_business_role(p_business_id) not in ('owner','manager','employee','cashier')
+    or not exists (
+      select 1 from public.products product
+      where product.id = p_product_id and product.business_id = p_business_id
+    ) then
+    raise exception 'Inventory access is required' using errcode = '42501';
+  end if;
+
+  return query
+  select batch.id, batch.label, batch.source_type, batch.received_at,
+    batch.initial_quantity, batch.remaining_quantity, batch.unit_cost, batch.cost_known
+  from public.inventory_batches batch
+  where batch.business_id = p_business_id
+    and batch.product_id = p_product_id
+    and batch.remaining_quantity > 0
+  order by batch.received_at, batch.id;
+end;
+$basis$;
+
+revoke all on function public.get_product_inventory_batches(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.get_product_inventory_batches(uuid,uuid) to authenticated;
+
+-- The existing transaction function remains responsible for customer, payment,
+-- pricing, sale numbering and the single product-level stock deduction. This
+-- wrapper adds the chosen lot allocation in the same database transaction.
+create or replace function public.record_sale_with_batches(
+  p_items jsonb,
+  p_notes text default null,
+  p_customer_id uuid default null,
+  p_sales_channel text default 'walk_in',
+  p_payment_method text default 'cash'
+)
+returns public.sales
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_sale public.sales%rowtype;
+  v_item jsonb;
+  v_allocation jsonb;
+  v_product_id uuid;
+  v_sale_item public.sale_items%rowtype;
+  v_batch public.inventory_batches%rowtype;
+  v_expected numeric(18,3);
+  v_allocated numeric(18,3);
+  v_total_cost numeric(19,4);
+  v_all_costed boolean;
+  v_source_count integer;
+  v_previous_mode text := current_setting('basis.batch_allocation_mode', true);
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'Sale items must be a JSON array' using errcode = '22023';
+  end if;
+
+  -- Suppress the automatic FIFO stock-out allocator while the legacy atomic
+  -- sale routine updates the product quantity and inserts its movement.
+  perform set_config('basis.batch_allocation_mode', 'manual', true);
+  v_sale := public.record_sale(
+    (select coalesce(jsonb_agg(item - 'batch_allocations'), '[]'::jsonb)
+      from jsonb_array_elements(p_items) item),
+    p_notes, p_customer_id, p_sales_channel, p_payment_method
+  );
+  perform set_config('basis.batch_allocation_mode', coalesce(v_previous_mode, 'off'), true);
+
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_product_id := (v_item ->> 'product_id')::uuid;
+    select * into v_sale_item
+    from public.sale_items
+    where sale_id = v_sale.id and product_id = v_product_id;
+
+    if jsonb_typeof(v_item -> 'batch_allocations') <> 'array'
+      or jsonb_array_length(v_item -> 'batch_allocations') < 1 then
+      raise exception 'Choose at least one stock batch for each product' using errcode = '22023';
+    end if;
+
+    v_expected := v_sale_item.inventory_quantity;
+    v_allocated := 0;
+    v_total_cost := 0;
+    v_all_costed := true;
+    v_source_count := 0;
+
+    if exists (
+      select 1
+      from jsonb_array_elements(v_item -> 'batch_allocations') allocation
+      group by (allocation ->> 'batch_id')::uuid
+      having count(*) > 1
+    ) then
+      raise exception 'A batch can only be selected once per sale item' using errcode = '22023';
+    end if;
+
+    for v_allocation in
+      select value from jsonb_array_elements(v_item -> 'batch_allocations')
+    loop
+      if coalesce((v_allocation ->> 'quantity')::numeric, 0) <= 0
+        or (v_allocation ->> 'quantity')::numeric <> round((v_allocation ->> 'quantity')::numeric, 3) then
+        raise exception 'Batch quantities must be positive with up to three decimals' using errcode = '22023';
+      end if;
+
+      select * into v_batch
+      from public.inventory_batches
+      where id = (v_allocation ->> 'batch_id')::uuid
+        and business_id = v_sale.business_id
+        and product_id = v_product_id
+      for update;
+
+      if not found or v_batch.remaining_quantity < (v_allocation ->> 'quantity')::numeric then
+        raise exception 'A selected batch no longer has enough stock. Review the batch quantities.' using errcode = '23514';
+      end if;
+
+      v_allocated := v_allocated + (v_allocation ->> 'quantity')::numeric;
+      v_source_count := v_source_count + 1;
+      if v_batch.cost_known then
+        v_total_cost := v_total_cost + round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4);
+      else
+        v_all_costed := false;
+      end if;
+
+      insert into public.sale_item_batch_allocations (
+        business_id, sale_id, sale_item_id, product_id, batch_id, quantity,
+        unit_cost_snapshot, total_cost_snapshot, revenue_snapshot, profit_snapshot
+      ) values (
+        v_sale.business_id, v_sale.id, v_sale_item.id, v_product_id, v_batch.id,
+        (v_allocation ->> 'quantity')::numeric(18,3),
+        case when v_batch.cost_known then v_batch.unit_cost else null end,
+        case when v_batch.cost_known then round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4) else null end,
+        round(v_sale_item.line_total * (v_allocation ->> 'quantity')::numeric / nullif(v_expected, 0), 4),
+        case when v_batch.cost_known then
+          round(v_sale_item.line_total * (v_allocation ->> 'quantity')::numeric / nullif(v_expected, 0)
+            - v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4)
+          else null end
+      );
+
+      update public.inventory_batches
+      set remaining_quantity = remaining_quantity - (v_allocation ->> 'quantity')::numeric
+      where id = v_batch.id;
+    end loop;
+
+    if v_allocated <> v_expected then
+      raise exception 'Batch quantities must add up to the inventory quantity being sold' using errcode = '22023';
+    end if;
+
+    update public.sale_items
+    set estimated_unit_cost_basis = case when v_all_costed then round(v_total_cost / nullif(v_expected, 0), 4) else null end,
+        estimated_cost_source = case when v_all_costed then 'weighted_average'::public.product_cost_source else null end
+    where id = v_sale_item.id;
+  end loop;
+
+  return v_sale;
+exception when others then
+  perform set_config('basis.batch_allocation_mode', coalesce(v_previous_mode, 'off'), true);
+  raise;
+end;
+$basis$;
+
+revoke all on function public.record_sale(jsonb,text,uuid,text,text) from public, anon, authenticated;
+revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
+
+revoke all on function private.apply_inventory_batch_movement() from public, anon, authenticated;
+
+comment on table public.inventory_batches is
+  'Remaining stock lots with independent, immutable unit-cost snapshots for batch-aware inventory.';
+comment on table public.sale_item_batch_allocations is
+  'Immutable sale-to-lot allocations with batch-specific cost, revenue and profit snapshots.';
+comment on function public.record_sale_with_batches(jsonb,text,uuid,text,text) is
+  'Atomically records a sale and deducts explicitly selected inventory batches; selected batch quantities must equal the converted inventory quantity.';
