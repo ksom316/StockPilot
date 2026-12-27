@@ -193,6 +193,51 @@ describe("sales checkout", () => {
     finishRequest?.({ id: "sale-1", sale_reference: "S-ONE" })
   })
 
+  it("suggests FIFO batches and lets the cashier split a sale across selected batches", async () => {
+    const user = userEvent.setup()
+    const trackedProduct: Product = {
+      id: "p4", businessId: "business-1", categoryId: null, categoryName: null,
+      name: "Kenkey", sku: "KEN-1", description: null, costPrice: "12.5",
+      sellingPrice: "30", baseUnit: "piece", purchaseUnit: "piece",
+      purchaseConversionQuantity: "1", currentQuantity: "7", lowStockThreshold: "1",
+      isActive: true, batchTracked: true,
+    }
+    inventoryMocks.data = [...products, trackedProduct]
+    batchMocks.data = {
+      p4: [
+        { batchId: "batch-old", label: "Opening stock", sourceType: "opening", receivedAt: "2026-12-01T10:00:00Z", initialQuantity: "2", remainingQuantity: "2", unitCost: "10", costKnown: true },
+        { batchId: "batch-new", label: "Production · Kenkey", sourceType: "production", receivedAt: "2026-12-02T10:00:00Z", initialQuantity: "5", remainingQuantity: "5", unitCost: "20", costKnown: true },
+      ],
+    }
+    salesMocks.mutateAsync.mockResolvedValue({ id: "sale-1", sale_reference: "S-2026-0002" })
+    renderCheckout()
+
+    await user.selectOptions(screen.getByLabelText("Product"), "p4")
+    await user.clear(screen.getByLabelText(/quantity/i))
+    await user.type(screen.getByLabelText(/quantity/i), "3")
+    await user.click(screen.getByRole("button", { name: /add to sale/i }))
+
+    expect(screen.getByLabelText("Quantity from Opening stock")).toHaveValue(2)
+    expect(screen.getByLabelText("Quantity from Production · Kenkey")).toHaveValue(1)
+
+    await user.clear(screen.getByLabelText("Quantity from Opening stock"))
+    await user.type(screen.getByLabelText("Quantity from Opening stock"), "1")
+    await user.clear(screen.getByLabelText("Quantity from Production · Kenkey"))
+    await user.type(screen.getByLabelText("Quantity from Production · Kenkey"), "2")
+
+    await user.click(screen.getByRole("button", { name: /record sale/i }))
+    expect(salesMocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      items: [expect.objectContaining({
+        product_id: "p4",
+        quantity: "3",
+        batch_allocations: expect.arrayContaining([
+          { batch_id: "batch-old", quantity: "1" },
+          { batch_id: "batch-new", quantity: "2" },
+        ]),
+      })],
+    }))
+  })
+
   it("does not add a line that would exceed the database total precision", async () => {
     const user = userEvent.setup()
     inventoryMocks.data = products.map((product) => product.id === "p1" || product.id === "p2"
