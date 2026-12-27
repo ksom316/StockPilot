@@ -73,7 +73,7 @@ begin
   )
   select sale_stats.revenue, sale_stats.sales_count, item_stats.item_count,
     item_stats.costed_count, item_stats.item_count - item_stats.costed_count,
-    item_stats.item_count = item_stats.costed_count,
+    item_stats.item_count = item_stats.costed_count and giveaway_stats.cost_coverage_complete,
     case when item_stats.item_count = item_stats.costed_count then item_stats.estimated_cost else null end,
     case when item_stats.item_count = item_stats.costed_count then sale_stats.revenue - item_stats.estimated_cost else null end,
     case when item_stats.item_count = item_stats.costed_count and sale_stats.revenue > 0
