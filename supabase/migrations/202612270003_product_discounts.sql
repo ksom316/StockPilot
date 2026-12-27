@@ -76,6 +76,8 @@ begin
   if p_title is null or length(btrim(p_title)) not between 1 and 120
     or p_discount_type not in ('percentage','fixed')
     or p_discount_value is null or p_discount_value <= 0
+    or p_discount_value <> round(p_discount_value,4)
+    or p_discount_value > 999999999999999.9999
     or (p_discount_type = 'percentage' and p_discount_value > 100)
     or p_starts_at is null
     or (p_ends_at is not null and p_ends_at <= p_starts_at) then
