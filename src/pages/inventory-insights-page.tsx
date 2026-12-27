@@ -128,6 +128,8 @@ export function InventoryInsightsPage() {
   const salesWindowMutation = useUpdateSmartInventorySalesWindow()
   const query = useSmartInventorySnapshot(page, SMART_INVENTORY_PAGE_SIZE)
   const snapshot = query.data
+  // Hydrate editable controls from business-wide settings returned by the server.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (snapshot) { setRestockDays(String(snapshot.restockWarningDays)); setSalesWindowMonths(String(snapshot.salesWindowMonths)) } }, [snapshot?.restockWarningDays, snapshot?.salesWindowMonths])
 
   const visibleProducts = useMemo(() => {
