@@ -6,6 +6,7 @@ import {
   createProduct,
   fetchCategories,
   fetchInventoryBatches,
+  fetchInventoryBatchCatalog,
   fetchInventoryMovements,
   fetchProducts,
   recordStockMovement,
@@ -40,6 +41,18 @@ export function useInventoryBatches(productId: string) {
     queryKey: inventoryKeys.batches(businessId, productId),
     queryFn: () => fetchInventoryBatches(businessId, productId),
     enabled: Boolean(businessId && productId),
+  })
+}
+
+
+export function useInventoryBatchCatalog(productIds: string[]) {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  const ids = [...new Set(productIds)].sort()
+  return useQuery({
+    queryKey: ["inventory", businessId, "batch-catalog", ids],
+    queryFn: () => fetchInventoryBatchCatalog(businessId, ids),
+    enabled: Boolean(businessId && ids.length),
   })
 }
 
