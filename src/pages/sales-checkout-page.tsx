@@ -40,7 +40,8 @@ function discountedPrice(price: string, product: Product) {
   if (!discount) return price
   const amount = Number(price)
   const value = Number(discount.discountValue)
-  const result = Math.max(0, discount.discountType === "percentage" ? amount * (1 - value / 100) : amount - value)\n  return (Math.round(result * 10000) / 10000).toFixed(4)
+  const result = Math.max(0, discount.discountType === "percentage" ? amount * (1 - value / 100) : amount - value)
+  return (Math.round(result * 10000) / 10000).toFixed(4)
 }
 
 function originalSellingPrice(product: Product, unit: string) {
