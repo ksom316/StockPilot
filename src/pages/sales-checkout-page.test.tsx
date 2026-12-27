@@ -9,10 +9,12 @@ import { createBusinessValue, testBusiness, TestBusinessProvider } from "@/test/
 
 const salesMocks = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
 const inventoryMocks = vi.hoisted(() => ({ data: [] as Product[], isLoading: false, isError: false, refetch: vi.fn() }))
+const batchMocks = vi.hoisted(() => ({ data: {} as Record<string, Array<{ batchId: string; label: string; sourceType: string; receivedAt: string; initialQuantity: string; remainingQuantity: string; unitCost: string | null; costKnown: boolean }>>, isLoading: false }))
 const customerMocks = vi.hoisted(() => ({ data: [] as Array<{ id: string; name: string; phone: string | null; email: string | null; isActive: boolean }>, create: { mutateAsync: vi.fn(), isPending: false } }))
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryProducts: () => inventoryMocks,
+  useInventoryBatchCatalog: () => batchMocks,
 }))
 vi.mock("@/features/sales/sales-queries", () => ({
   useRecordSale: () => ({ mutateAsync: salesMocks.mutateAsync, isPending: false }),
@@ -37,6 +39,8 @@ describe("sales checkout", () => {
     inventoryMocks.data = products
     inventoryMocks.isLoading = false
     inventoryMocks.isError = false
+    batchMocks.data = {}
+    batchMocks.isLoading = false
     salesMocks.mutateAsync.mockReset()
     customerMocks.data = []
     customerMocks.create.mutateAsync.mockReset()
