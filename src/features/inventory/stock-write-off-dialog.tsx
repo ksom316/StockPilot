@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { DialogShell } from "@/components/ui/dialog-shell"
 import { formatMoney, formatQuantity } from "@/features/inventory/inventory-format"
-import { parseQuantity } from "@/features/inventory/inventory-decimal"
+import { formatScaledQuantity, parseQuantity } from "@/features/inventory/inventory-decimal"
 import { useInventoryBatches } from "@/features/inventory/inventory-queries"
 import { InventoryDataError } from "@/features/inventory/inventory-service"
 import type { InventoryWriteOffInput, InventoryWriteOffReason, Product } from "@/features/inventory/inventory-types"
@@ -44,7 +44,12 @@ export function StockWriteOffDialog({ product, currency, onClose, onSubmit }: Pr
     ? selected.reduce((sum, item) => sum + Number(item.quantity), 0).toString()
     : parsedQuantity?.value ?? ""
   const exceedsStock = finalQuantity > (parseQuantity(product.currentQuantity)?.scaled ?? 0n)
-  const invalidBatchInput = product.batchTracked && Object.values(batchQuantities).some((value) => value.trim() !== "" && (!parseQuantity(value) || parseQuantity(value)!.scaled <= 0n))
+  const availableByBatch = new Map((batches.data ?? []).map((batch) => [batch.batchId, parseQuantity(batch.remainingQuantity)?.scaled ?? 0n]))
+  const invalidBatchInput = product.batchTracked && Object.entries(batchQuantities).some(([batchId, value]) => {
+    if (value.trim() === "") return false
+    const parsed = parseQuantity(value)
+    return !parsed || parsed.scaled <= 0n || parsed.scaled > (availableByBatch.get(batchId) ?? 0n)
+  })
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -66,7 +71,7 @@ export function StockWriteOffDialog({ product, currency, onClose, onSubmit }: Pr
     setError("")
     const input: InventoryWriteOffInput = {
       productId: product.id,
-      quantity: product.batchTracked ? selected.reduce((sum, item) => sum + item.scaled, 0n).toString() : parsedQuantity!.value,
+      quantity: product.batchTracked ? formatScaledQuantity(batchTotal) : parsedQuantity!.value,
       reason,
       notes: notes.trim() || null,
       batchAllocations: selected.map(({ batchId, quantity: amount }) => ({ batchId, quantity: amount })),
@@ -96,7 +101,7 @@ export function StockWriteOffDialog({ product, currency, onClose, onSubmit }: Pr
                 <label className="space-y-1"><span className="text-xs text-muted-foreground">Quantity to discard</span><input aria-label={`Quantity from ${batch.label}`} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" disabled={submitting} inputMode="decimal" max={batch.remainingQuantity} onChange={(event) => setBatchQuantities((current) => ({ ...current, [batch.batchId]: event.target.value }))} placeholder="0" value={batchQuantities[batch.batchId] ?? ""} /></label>
               </div>
             ))}
-            <div className="rounded-md bg-muted p-3 text-sm">Total selected: <strong>{formatQuantity((batchTotal / 1000n).toString())}{batchTotal % 1000n ? `.${String(batchTotal % 1000n).padStart(3, "0").replace(/0+$/, "")}` : ""} {product.baseUnit}</strong></div>
+            <div className="rounded-md bg-muted p-3 text-sm">Total selected: <strong>{formatScaledQuantity(batchTotal)} {product.baseUnit}</strong></div>
           </div>
         ) : (
           <div className="space-y-2"><label className="text-sm font-medium" htmlFor="write-off-quantity">Quantity to discard ({product.baseUnit})</label><input autoFocus className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm" id="write-off-quantity" inputMode="decimal" onChange={(event) => setQuantity(event.target.value)} placeholder="Enter quantity" value={quantity} /><p className="text-xs text-muted-foreground">Available: {formatQuantity(product.currentQuantity)} {product.baseUnit}. Up to 3 decimal places.</p></div>
