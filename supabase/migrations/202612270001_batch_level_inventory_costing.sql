@@ -744,6 +744,65 @@ $basis$;
 
 revoke all on function private.rebuild_product_weighted_average(uuid) from public, anon, authenticated;
 
+-- A production expense is locked only after stock from that exact production
+-- batch has been sold. Sales from older or newer batches must not lock it.
+create or replace function private.prevent_late_production_cost_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_batch_ids uuid[];
+  v_batch_id uuid;
+  v_product_id uuid;
+begin
+  if tg_op = 'INSERT' then
+    v_batch_ids := array[new.production_batch_id];
+  elsif tg_op = 'DELETE' then
+    v_batch_ids := array[old.production_batch_id];
+  else
+    v_batch_ids := array[old.production_batch_id, new.production_batch_id];
+  end if;
+
+  for v_product_id in
+    select distinct recipe.product_id
+    from public.production_batches batch
+    join public.recipes recipe
+      on recipe.id = batch.recipe_id
+     and recipe.business_id = batch.business_id
+    where batch.id = any(array_remove(v_batch_ids, null))
+    order by recipe.product_id
+  loop
+    perform 1
+    from public.products product
+    where product.id = v_product_id
+    for update;
+  end loop;
+
+  for v_batch_id in
+    select distinct batch_id
+    from unnest(array_remove(v_batch_ids, null)) as batch_id
+  loop
+    if exists (
+      select 1
+      from public.inventory_batches lot
+      join public.sale_item_batch_allocations allocation
+        on allocation.batch_id = lot.id
+       and allocation.business_id = lot.business_id
+      where lot.source_type = 'production'
+        and lot.source_reference = v_batch_id
+    ) then
+      raise exception 'Production costs cannot be changed after stock from this batch has been sold'
+        using errcode = '23514';
+    end if;
+  end loop;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$basis$;
+
 -- The existing movement trigger replays the product cost immediately after a
 -- stock movement. During the batch-aware sale wrapper the selected lots have
 -- not been deducted yet, so defer this replay until explicit allocations finish.
