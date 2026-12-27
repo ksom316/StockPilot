@@ -27,7 +27,7 @@ interface CartLine {
   unitPrice: string
   sellingUnit: string
   sellingConversionQuantity: string
-  batchAllocations: Array<{ batchId: string; quantity: string }>
+  batchAllocations: Array<{ batchId: string; quantity: string }> | null
 }
 
 function sellingOptions(product: Product) {
@@ -109,7 +109,7 @@ export function SalesCheckoutPage() {
   const selectedProduct = activeProducts.find((product) => product.id === selectedProductId)
   const total = calculateSaleTotal(cart)
   const getFifoAllocations = (line: CartLine) => {
-    if (line.batchAllocations.length) return line.batchAllocations
+    if (line.batchAllocations !== null) return line.batchAllocations
     const product = activeProducts.find((item) => item.id === line.productId)
     const converted = convertedInventoryQuantity(line.quantity, line.sellingConversionQuantity)
     if (!product?.batchTracked || converted === null) return []
@@ -179,7 +179,7 @@ export function SalesCheckoutPage() {
       unitPrice: parsedPrice.value,
       sellingUnit: selectedOption?.unit ?? selectedProduct.baseUnit,
       sellingConversionQuantity: selectedOption?.conversionQuantity ?? "1",
-      batchAllocations: existing?.batchAllocations ?? [],
+      batchAllocations: existing?.batchAllocations ?? null,
     }
     const nextCart = existing
       ? cart.map((item) => item.productId === line.productId ? line : item)
