@@ -4,12 +4,13 @@ import { MemoryRouter } from "react-router-dom"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
-const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi.fn(), useWriteOffs: vi.fn() }))
+const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi.fn(), useWriteOffs: vi.fn(), useGiveaways: vi.fn() }))
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryCatalog: inventoryMocks.useCatalog,
   useInventoryMutations: inventoryMocks.useMutations,
   useInventoryWriteOffs: inventoryMocks.useWriteOffs,
+  useInventoryGiveaways: inventoryMocks.useGiveaways,
   useInventoryBatches: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useInventoryBatchCatalog: () => ({ data: {}, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
@@ -45,10 +46,11 @@ describe("InventoryPage", () => {
   beforeEach(() => {
     inventoryMocks.useCatalog.mockReturnValue({ business: testBusiness, categories: queryResult(categories), products: queryResult(products) })
     inventoryMocks.useWriteOffs.mockReturnValue(queryResult([]))
+    inventoryMocks.useGiveaways.mockReturnValue(queryResult([]))
     inventoryMocks.useMutations.mockReturnValue({
       createProduct: { mutateAsync: vi.fn() }, updateProduct: { mutateAsync: vi.fn() },
       createCategory: { mutateAsync: vi.fn() }, updateCategory: { mutateAsync: vi.fn() },
-      recordMovement: { mutateAsync: vi.fn() }, recordWriteOff: { mutateAsync: vi.fn() },
+      recordMovement: { mutateAsync: vi.fn() }, recordWriteOff: { mutateAsync: vi.fn() }, recordGiveaway: { mutateAsync: vi.fn() },
     })
   })
 
