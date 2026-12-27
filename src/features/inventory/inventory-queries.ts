@@ -5,6 +5,7 @@ import {
   createCategory,
   createProduct,
   fetchCategories,
+  fetchInventoryBatches,
   fetchInventoryMovements,
   fetchProducts,
   recordStockMovement,
@@ -19,6 +20,7 @@ export const inventoryKeys = {
   categories: (businessId: string) => ["inventory", businessId, "categories"] as const,
   products: (businessId: string) => ["inventory", businessId, "products"] as const,
   movements: (businessId: string) => ["inventory", businessId, "movements"] as const,
+  batches: (businessId: string, productId: string) => ["inventory", businessId, "batches", productId] as const,
 }
 
 export function useInventoryMovements() {
@@ -28,6 +30,16 @@ export function useInventoryMovements() {
     queryKey: inventoryKeys.movements(businessId),
     queryFn: () => fetchInventoryMovements(businessId),
     enabled: Boolean(businessId),
+  })
+}
+
+export function useInventoryBatches(productId: string) {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  return useQuery({
+    queryKey: inventoryKeys.batches(businessId, productId),
+    queryFn: () => fetchInventoryBatches(businessId, productId),
+    enabled: Boolean(businessId && productId),
   })
 }
 
