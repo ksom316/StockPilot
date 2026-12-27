@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { describe, expect, it } from "vitest"
 
 import { HomePage } from "@/pages/home-page"
@@ -16,4 +16,9 @@ describe("HomePage", () => {
     expect(screen.getByText("Recorded data")).toBeInTheDocument()
     expect(screen.getByText("Optional AI explanation")).toBeInTheDocument()
   })
+  it("redirects an authenticated visitor from the public homepage to the dashboard", () => {
+    render(<TestAuthProvider value={createAuthValue({ session: testSession })}><MemoryRouter initialEntries={["/"]}><Routes><Route element={<HomePage />} path="/" /><Route element={<h1>Dashboard</h1>} path="/dashboard" /></Routes></MemoryRouter></TestAuthProvider>)
+    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument()
+  })
+
 })
