@@ -60,7 +60,7 @@ export interface ProductInput {
   purchaseConversionQuantity: string
   lowStockThreshold: string
   isActive: boolean
-  batchTracked: boolean
+  batchTracked?: boolean
   sellingUnits?: SellingUnitInput[]
 }
 
