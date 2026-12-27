@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, InventoryMovement, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { Category, CategoryInput, InventoryBatch, InventoryMovement, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -52,6 +52,28 @@ export async function fetchProducts(businessId: string): Promise<Product[]> {
       sellingUnits: (row.product_selling_units ?? []).map((unit) => ({ id: unit.id, unit: unit.unit, conversionQuantity: unit.conversion_quantity_text, sellingPrice: unit.selling_price_text })),
     }
   })
+}
+
+export async function fetchInventoryBatches(businessId: string, productId: string): Promise<InventoryBatch[]> {
+  const { data, error } = await requireClient().rpc("get_product_inventory_batches", {
+    p_business_id: businessId,
+    p_product_id: productId,
+  })
+  if (error) throw new InventoryDataError("We couldn't load stock batches.", error.code)
+  return (data ?? []).map((row: {
+    batch_id: string; label: string; source_type: string; received_at: string;
+    initial_quantity: string | number; remaining_quantity: string | number;
+    unit_cost: string | number | null; cost_known: boolean
+  }) => ({
+    batchId: row.batch_id,
+    label: row.label,
+    sourceType: row.source_type,
+    receivedAt: row.received_at,
+    initialQuantity: String(row.initial_quantity),
+    remainingQuantity: String(row.remaining_quantity),
+    unitCost: row.unit_cost === null ? null : String(row.unit_cost),
+    costKnown: row.cost_known,
+  }))
 }
 
 export async function fetchInventoryMovements(businessId: string): Promise<InventoryMovement[]> {
