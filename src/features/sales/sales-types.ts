@@ -3,6 +3,7 @@ export interface SaleItemInput {
   quantity: string
   unit_price: string
   selling_unit?: string
+  batch_allocations?: Array<{ batch_id: string; quantity: string }>
 }
 
 export type SalesChannel = "walk_in" | "pickup" | "delivery" | "other"
@@ -42,6 +43,16 @@ export interface SaleSummary {
   items: Pick<SaleItem, "productName" | "productSku">[]
 }
 
+export interface SaleBatchAllocation {
+  batchId: string
+  batchLabel: string
+  quantity: string
+  unitCost: string | null
+  totalCost: string | null
+  revenue: string
+  profit: string | null
+}
+
 export interface SaleItem {
   id: string
   productId: string
@@ -53,6 +64,7 @@ export interface SaleItem {
   sellingUnit?: string
   sellingConversionQuantity?: string
   inventoryQuantity?: string
+  batchAllocations?: SaleBatchAllocation[]
 }
 
 export interface SaleDetail extends Omit<SaleSummary, "itemCount" | "items"> {

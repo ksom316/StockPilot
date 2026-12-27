@@ -33,9 +33,11 @@ describe("useRecordPurchase", () => {
     await act(async () => {
       await result.current.mutateAsync({ items: [], requestId: "r1", supplierId: null, notes: null })
     })
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(6))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(8))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: inventoryKeys.products(testBusiness.id) })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: inventoryKeys.movements(testBusiness.id) })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["inventory", testBusiness.id, "batches"] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["inventory", testBusiness.id, "batch-catalog"] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: purchasingKeys.history(testBusiness.id) })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: financeKeys.summaries(testBusiness.id) })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: analyticsKeys.overviews(testBusiness.id) })

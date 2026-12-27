@@ -9,6 +9,8 @@ import { routes } from "@/routes/router"
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryMovements: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useInventoryProducts: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+  useInventoryBatchCatalog: () => ({ data: {}, isLoading: false, isError: false }),
+  useInventoryBatches: () => ({ data: [], isLoading: false, isError: false }),
 }))
 vi.mock("@/features/analytics/analytics-queries", () => ({
   useBusinessOverview: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -32,6 +34,7 @@ vi.mock("@/features/purchasing/purchasing-queries", () => ({
   usePurchaseDetail: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
 vi.mock("@/features/finance/finance-queries", () => ({
+  useProductionBatchOptions: () => ({ data: [], isLoading: false, isError: false }),
   useFinancialSummary: () => ({ data: { recordedSales: "123.4500", saleCount: 1, saleItemCount: 1, costedSaleItemCount: 1, missingCostSaleItemCount: 0, costCoverageComplete: true, estimatedProductCost: "50.0000", estimatedGrossProfit: "73.4500", estimatedGrossMargin: "59.4957", operatingExpenses: "12.0000", estimatedNetProfit: "61.4500", estimatedNetMargin: "49.7772", purchaseReceipts: "75.0000" }, isLoading: false, isError: false, refetch: vi.fn() }),
   useExpenses: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useExpenseCategories: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),

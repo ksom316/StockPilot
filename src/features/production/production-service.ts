@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase nested relation rows are mapped from runtime query results; generated relation types are not available here. */
 import { supabase } from "@/lib/supabase"
 import type { ProductionBatchCost, ProductionSuggestion, Recipe, RecipeIngredientInput, RecipeMeasurementInput } from "@/features/production/production-types"
 

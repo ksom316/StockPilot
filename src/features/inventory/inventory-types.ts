@@ -4,6 +4,17 @@ export interface Category {
   description: string | null
 }
 
+export interface InventoryBatch {
+  batchId: string
+  label: string
+  sourceType: string
+  receivedAt: string
+  initialQuantity: string
+  remainingQuantity: string
+  unitCost: string | null
+  costKnown: boolean
+}
+
 export interface Product {
   id: string
   businessId: string
@@ -20,6 +31,7 @@ export interface Product {
   currentQuantity: string
   lowStockThreshold: string
   isActive: boolean
+  batchTracked?: boolean
   sellingUnits?: SellingUnit[]
 }
 
@@ -48,6 +60,7 @@ export interface ProductInput {
   purchaseConversionQuantity: string
   lowStockThreshold: string
   isActive: boolean
+  batchTracked?: boolean
   sellingUnits?: SellingUnitInput[]
 }
 

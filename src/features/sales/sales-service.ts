@@ -6,7 +6,7 @@ const saleSelect = "id,business_id,sale_reference,customer_name_snapshot,sales_c
 export async function recordSale(input: RecordSaleInput): Promise<RecordedSale> {
   if (!supabase) throw new SalesDataError("Sales is not configured. Refresh and try again.")
 
-  const { data, error } = await supabase.rpc("record_sale", {
+  const { data, error } = await supabase.rpc("record_sale_with_batches", {
     p_items: input.items,
     p_notes: input.notes,
     p_customer_id: input.customerId ?? null,
@@ -82,6 +82,31 @@ export async function fetchSale(businessId: string, saleId: string): Promise<Sal
   if (error) throw new SalesDataError("We couldn't load this sale. Please try again.", error.code)
   if (!data) return null
   const items = (data.sale_items ?? []).map(mapSaleItem)
+  const { data: allocations, error: allocationError } = await supabase
+    .from("sale_item_batch_allocations")
+    .select("sale_item_id,batch_id,quantity_text:quantity::text,unit_cost_text:unit_cost_snapshot::text,total_cost_text:total_cost_snapshot::text,revenue_text:revenue_snapshot::text,profit_text:profit_snapshot::text,inventory_batches(label)")
+    .eq("business_id", businessId)
+    .eq("sale_id", saleId)
+  if (allocationError) throw new SalesDataError("We couldn't load this sale's batch cost details. Please try again.", allocationError.code)
+  const allocationsByItem = new Map<string, NonNullable<SaleItem["batchAllocations"]>>()
+  for (const allocation of allocations ?? []) {
+    const batch = allocation.inventory_batches as unknown as { label: string } | null
+    const list = allocationsByItem.get(allocation.sale_item_id) ?? []
+    list.push({
+      batchId: allocation.batch_id,
+      batchLabel: batch?.label ?? "Stock batch",
+      quantity: allocation.quantity_text,
+      unitCost: allocation.unit_cost_text,
+      totalCost: allocation.total_cost_text,
+      revenue: allocation.revenue_text,
+      profit: allocation.profit_text,
+    })
+    allocationsByItem.set(allocation.sale_item_id, list)
+  }
+  for (const item of items) {
+    const itemAllocations = allocationsByItem.get(item.id)
+    if (itemAllocations?.length) item.batchAllocations = itemAllocations
+  }
   return {
     id: data.id,
     businessId: data.business_id,

@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, InventoryMovement, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { Category, CategoryInput, InventoryBatch, InventoryMovement, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -26,7 +26,7 @@ export async function fetchCategories(businessId: string): Promise<Category[]> {
 export async function fetchProducts(businessId: string): Promise<Product[]> {
   const { data, error } = await requireClient()
     .from("products")
-    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, categories(name), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
+    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, batch_tracked, categories(name), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
     .eq("business_id", businessId)
     .order("name")
 
@@ -49,9 +49,38 @@ export async function fetchProducts(businessId: string): Promise<Product[]> {
       currentQuantity: row.current_quantity_text,
       lowStockThreshold: row.low_stock_threshold_text,
       isActive: row.is_active,
+      batchTracked: Boolean(row.batch_tracked),
       sellingUnits: (row.product_selling_units ?? []).map((unit) => ({ id: unit.id, unit: unit.unit, conversionQuantity: unit.conversion_quantity_text, sellingPrice: unit.selling_price_text })),
     }
   })
+}
+
+export async function fetchInventoryBatches(businessId: string, productId: string): Promise<InventoryBatch[]> {
+  const { data, error } = await requireClient().rpc("get_product_inventory_batches", {
+    p_business_id: businessId,
+    p_product_id: productId,
+  })
+  if (error) throw new InventoryDataError("We couldn't load stock batches.", error.code)
+  return (data ?? []).map((row: {
+    batch_id: string; label: string; source_type: string; received_at: string;
+    initial_quantity: string | number; remaining_quantity: string | number;
+    unit_cost: string | number | null; cost_known: boolean
+  }) => ({
+    batchId: row.batch_id,
+    label: row.label,
+    sourceType: row.source_type,
+    receivedAt: row.received_at,
+    initialQuantity: String(row.initial_quantity),
+    remainingQuantity: String(row.remaining_quantity),
+    unitCost: row.unit_cost === null ? null : String(row.unit_cost),
+    costKnown: row.cost_known,
+  }))
+}
+
+
+export async function fetchInventoryBatchCatalog(businessId: string, productIds: string[]): Promise<Record<string, InventoryBatch[]>> {
+  const entries = await Promise.all(productIds.map(async (productId) => [productId, await fetchInventoryBatches(businessId, productId)] as const))
+  return Object.fromEntries(entries)
 }
 
 export async function fetchInventoryMovements(businessId: string): Promise<InventoryMovement[]> {
@@ -98,6 +127,7 @@ export async function createProduct(businessId: string, input: ProductInput): Pr
     purchase_conversion_quantity: input.purchaseConversionQuantity,
     low_stock_threshold: input.lowStockThreshold,
     is_active: input.isActive,
+    batch_tracked: input.batchTracked,
   }).select("id").single()
 
   if (error) throw new InventoryDataError("We couldn't create this product.", error.code)
@@ -106,19 +136,21 @@ export async function createProduct(businessId: string, input: ProductInput): Pr
 }
 
 export async function updateProduct(productId: string, input: ProductInput): Promise<void> {
-  const { error } = await requireClient().from("products").update({
+  const updates = {
     category_id: input.categoryId,
     name: input.name,
     sku: input.sku,
     description: input.description,
-    cost_price: input.costPrice,
+    ...(!input.batchTracked ? { cost_price: input.costPrice } : {}),
     selling_price: input.sellingPrice,
     base_unit: input.baseUnit,
     purchase_unit: input.purchaseUnit,
     purchase_conversion_quantity: input.purchaseConversionQuantity,
     low_stock_threshold: input.lowStockThreshold,
     is_active: input.isActive,
-  }).eq("id", productId)
+    batch_tracked: input.batchTracked ?? false,
+  }
+  const { error } = await requireClient().from("products").update(updates).eq("id", productId)
 
   if (error) throw new InventoryDataError("We couldn't update this product.", error.code)
   await saveSellingUnits(productId, input.sellingUnits ?? [])

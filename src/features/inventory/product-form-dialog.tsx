@@ -95,6 +95,7 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
   const [sellingUnits, setSellingUnits] = useState<SellingUnitInput[]>(product?.sellingUnits ?? [])
   const [lowStockThreshold, setLowStockThreshold] = useState(product?.lowStockThreshold ?? "0")
   const [isActive, setIsActive] = useState(product?.isActive ?? true)
+  const [batchTracked, setBatchTracked] = useState(product?.batchTracked ?? false)
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -162,6 +163,7 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
         purchaseConversionQuantity: normalizedConversion,
         lowStockThreshold: lowStockThreshold.trim(),
         isActive,
+        batchTracked,
         sellingUnits: sellingUnits.map((sellingUnit) => ({ unit: sellingUnit.unit.trim(), conversionQuantity: sellingUnit.conversionQuantity.trim(), sellingPrice: sellingUnit.sellingPrice.trim() })),
       })
     } catch (error) {
@@ -204,9 +206,10 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
           </select>
           {onCreateCategory && <div className="mt-2 rounded-md border border-dashed border-border p-3 text-sm"><p className="text-muted-foreground">{categories.length === 0 ? "No categories yet. Create categories to organize your products." : "Need another category?"}</p>{!isCreatingCategory && <button className="mt-1 font-medium text-primary underline-offset-2 hover:underline" disabled={isSubmitting} onClick={() => setIsCreatingCategory(true)} type="button">Create category</button>}{isCreatingCategory && <div className="mt-2 flex flex-col gap-2 sm:flex-row"><input aria-label="New category name" className="h-10 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm" disabled={isSavingCategory} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="Category name" value={newCategoryName} /><Button disabled={isSavingCategory} onClick={() => void createInlineCategory()} size="sm" type="button">Create</Button></div>}{categoryError && <p className="mt-1 text-sm text-destructive" role="alert">{categoryError}</p>}</div>}
         </div>
+        {product?.batchTracked && <p className="-mt-3 text-xs text-muted-foreground">This product is costed by its individual stock batches. New purchase and production costs are recorded on each batch, so the average cost here is calculated automatically.</p>}
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2"><label className="block text-sm font-medium" htmlFor="purchase-unit">I buy this product by</label><select className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" disabled={isSubmitting} id="purchase-unit" onChange={(event) => selectUnit(event.target.value, setPurchaseUnit)} value={purchaseUnitIsCustom ? "other" : purchaseUnit.trim().toLocaleLowerCase()}>{unitOptions()}</select>{purchaseUnitIsCustom && <FormField disabled={isSubmitting} error={errors.purchaseUnit} id="custom-purchase-unit" label="Unit name" maxLength={40} onChange={(event) => setPurchaseUnit(event.target.value)} placeholder="e.g. tray" value={purchaseUnit} />}{errors.purchaseUnit && !purchaseUnitIsCustom && <p className="text-sm text-destructive">{errors.purchaseUnit}</p>}</div>
-          <FormField disabled={isSubmitting} error={errors.costPrice} id="purchase-cost" inputMode="decimal" label={`${financialUnit(purchaseUnit) ? `Cost per ${financialUnit(purchaseUnit)}` : "Cost"} (${currency})`} onChange={(event) => setPurchaseCost(event.target.value)} value={purchaseCost} />
+          <FormField error={errors.costPrice} id="purchase-cost" inputMode="decimal" disabled={isSubmitting || Boolean(product?.batchTracked)} label={`${financialUnit(purchaseUnit) ? `Cost per ${financialUnit(purchaseUnit)}` : "Cost"} (${currency})`} onChange={(event) => setPurchaseCost(event.target.value)} value={purchaseCost} />
         </div>
         {purchaseUnit.trim().toLocaleLowerCase() !== baseUnit.trim().toLocaleLowerCase() && (meaningfulUnit(baseUnit) && meaningfulUnit(purchaseUnit) ? <div className="space-y-2"><div className="grid grid-cols-[1fr_auto] items-end gap-3"><FormField disabled={isSubmitting} error={errors.purchaseConversionQuantity} id="purchase-conversion-quantity" inputMode="decimal" label={`One ${friendlyUnit(purchaseUnit)} contains`} onChange={(event) => setPurchaseConversionQuantity(event.target.value)} value={purchaseConversionQuantity} /><p className="pb-3 text-sm text-muted-foreground">{pluralizeUnit(friendlyUnit(baseUnit))}</p></div><p className="-mt-1 text-sm text-muted-foreground">One {friendlyUnit(purchaseUnit)} contains {purchaseConversionQuantity || "?"} {pluralizeUnit(friendlyUnit(baseUnit))}</p></div> : <p className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">Choose how you sell this product to set up the conversion.</p>)}
         <div className="grid gap-5 sm:grid-cols-2">
@@ -225,12 +228,14 @@ export function ProductFormDialog({ product, categories: initialCategories, curr
           <label className="block text-sm font-medium" htmlFor="product-description">Description <span className="font-normal text-muted-foreground">(optional)</span></label>
           <textarea className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" disabled={isSubmitting} id="product-description" maxLength={4000} onChange={(event) => setDescription(event.target.value)} value={description} />
         </div>
-        {product && (
-          <div className="rounded-lg border border-border p-4">
+        <div className="rounded-lg border border-border p-4">
+          <label className="flex items-center gap-2 text-sm font-medium"><input checked={batchTracked} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setBatchTracked(event.target.checked)} type="checkbox" />Track stock by batch</label>
+          <p className="mt-1 text-xs text-muted-foreground">Use for finished goods with different production or purchase costs. Sales will let you choose which batch was sold.</p>
+          {product && <>
             <p className="text-sm text-muted-foreground">Current quantity: <strong className="text-foreground">{formatQuantity(product.currentQuantity)} {product.baseUnit}</strong> (read-only)</p>
             <label className="mt-3 flex items-center gap-2 text-sm font-medium"><input checked={isActive} className="size-4 accent-primary" disabled={isSubmitting} onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />Active product</label>
-          </div>
-        )}
+          </>}
+        </div>
         <div className="flex justify-end gap-3"><Button disabled={isSubmitting} onClick={onClose} type="button" variant="outline">Cancel</Button><Button disabled={isSubmitting} type="submit">{isSubmitting ? "Saving…" : product ? "Save changes" : "Add product"}</Button></div>
       </form>
     </DialogShell>

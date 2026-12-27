@@ -9,10 +9,12 @@ import { createBusinessValue, testBusiness, TestBusinessProvider } from "@/test/
 
 const salesMocks = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
 const inventoryMocks = vi.hoisted(() => ({ data: [] as Product[], isLoading: false, isError: false, refetch: vi.fn() }))
+const batchMocks = vi.hoisted(() => ({ data: {} as Record<string, Array<{ batchId: string; label: string; sourceType: string; receivedAt: string; initialQuantity: string; remainingQuantity: string; unitCost: string | null; costKnown: boolean }>>, isLoading: false }))
 const customerMocks = vi.hoisted(() => ({ data: [] as Array<{ id: string; name: string; phone: string | null; email: string | null; isActive: boolean }>, create: { mutateAsync: vi.fn(), isPending: false } }))
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryProducts: () => inventoryMocks,
+  useInventoryBatchCatalog: () => batchMocks,
 }))
 vi.mock("@/features/sales/sales-queries", () => ({
   useRecordSale: () => ({ mutateAsync: salesMocks.mutateAsync, isPending: false }),
@@ -37,6 +39,8 @@ describe("sales checkout", () => {
     inventoryMocks.data = products
     inventoryMocks.isLoading = false
     inventoryMocks.isError = false
+    batchMocks.data = {}
+    batchMocks.isLoading = false
     salesMocks.mutateAsync.mockReset()
     customerMocks.data = []
     customerMocks.create.mutateAsync.mockReset()
@@ -66,12 +70,12 @@ describe("sales checkout", () => {
     fireEvent.change(screen.getByLabelText(/quantity/i), { target: { value: "2" } })
     fireEvent.change(screen.getByLabelText(/unit price/i), { target: { value: "9.5" } })
     await user.click(screen.getByRole("button", { name: /add to sale/i }))
-    expect(screen.getByText("Subtotal").parentElement).toHaveTextContent("US$19.00")
+    expect(screen.getByText("Subtotal").parentElement).toHaveTextContent("$19.00")
     await user.click(screen.getByRole("button", { name: "Coffee Beans" }))
     fireEvent.change(screen.getByLabelText(/quantity/i), { target: { value: "3" } })
     await user.click(screen.getByRole("button", { name: /update item in sale/i }))
     expect(screen.getByRole("list", { name: /items in current sale/i }).querySelectorAll("li")).toHaveLength(1)
-    expect(screen.getByText("Subtotal").parentElement).toHaveTextContent("US$28.50")
+    expect(screen.getByText("Subtotal").parentElement).toHaveTextContent("$28.50")
     await user.click(screen.getByRole("button", { name: /record sale/i }))
     expect(salesMocks.mutateAsync).toHaveBeenCalledWith({ items: [{ product_id: "p1", quantity: "3", unit_price: "9.5" }], notes: null, customerId: null, salesChannel: "walk_in", paymentMethod: "cash" })
     expect(await screen.findByText("S-2026-0001")).toBeInTheDocument()
@@ -187,6 +191,51 @@ describe("sales checkout", () => {
     await user.click(recordButton)
     expect(salesMocks.mutateAsync).toHaveBeenCalledTimes(1)
     finishRequest?.({ id: "sale-1", sale_reference: "S-ONE" })
+  })
+
+  it("suggests FIFO batches and lets the cashier split a sale across selected batches", async () => {
+    const user = userEvent.setup()
+    const trackedProduct: Product = {
+      id: "p4", businessId: "business-1", categoryId: null, categoryName: null,
+      name: "Kenkey", sku: "KEN-1", description: null, costPrice: "12.5",
+      sellingPrice: "30", baseUnit: "piece", purchaseUnit: "piece",
+      purchaseConversionQuantity: "1", currentQuantity: "7", lowStockThreshold: "1",
+      isActive: true, batchTracked: true,
+    }
+    inventoryMocks.data = [...products, trackedProduct]
+    batchMocks.data = {
+      p4: [
+        { batchId: "batch-old", label: "Opening stock", sourceType: "opening", receivedAt: "2026-12-01T10:00:00Z", initialQuantity: "2", remainingQuantity: "2", unitCost: "10", costKnown: true },
+        { batchId: "batch-new", label: "Production · Kenkey", sourceType: "production", receivedAt: "2026-12-02T10:00:00Z", initialQuantity: "5", remainingQuantity: "5", unitCost: "20", costKnown: true },
+      ],
+    }
+    salesMocks.mutateAsync.mockResolvedValue({ id: "sale-1", sale_reference: "S-2026-0002" })
+    renderCheckout()
+
+    await user.selectOptions(screen.getByLabelText("Product"), "p4")
+    await user.clear(screen.getByLabelText(/quantity/i))
+    await user.type(screen.getByLabelText(/quantity/i), "3")
+    await user.click(screen.getByRole("button", { name: /add to sale/i }))
+
+    expect(screen.getByLabelText("Quantity from Opening stock")).toHaveValue(2)
+    expect(screen.getByLabelText("Quantity from Production · Kenkey")).toHaveValue(1)
+
+    await user.clear(screen.getByLabelText("Quantity from Opening stock"))
+    await user.type(screen.getByLabelText("Quantity from Opening stock"), "1")
+    await user.clear(screen.getByLabelText("Quantity from Production · Kenkey"))
+    await user.type(screen.getByLabelText("Quantity from Production · Kenkey"), "2")
+
+    await user.click(screen.getByRole("button", { name: /record sale/i }))
+    expect(salesMocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      items: [expect.objectContaining({
+        product_id: "p4",
+        quantity: "3",
+        batch_allocations: expect.arrayContaining([
+          { batch_id: "batch-old", quantity: "1" },
+          { batch_id: "batch-new", quantity: "2" },
+        ]),
+      })],
+    }))
   })
 
   it("does not add a line that would exceed the database total precision", async () => {

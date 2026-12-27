@@ -6,7 +6,10 @@ import { FinanceOverviewPage } from "@/pages/finance-overview-page"
 import { useFinancialSummary } from "@/features/finance/finance-queries"
 import { createBusinessValue, testBusiness, TestBusinessProvider } from "@/test/auth-test-utils"
 
-vi.mock("@/features/finance/finance-queries", () => ({ useFinancialSummary: vi.fn() }))
+vi.mock("@/features/finance/finance-queries", () => ({
+  useFinancialSummary: vi.fn(),
+  useProductionBatchOptions: () => ({ data: [], isLoading: false, isError: false }),
+}))
 
 const completeSummary = {
   recordedSales: "9007199254740993.1234", saleCount: 1, saleItemCount: 2, costedSaleItemCount: 2,

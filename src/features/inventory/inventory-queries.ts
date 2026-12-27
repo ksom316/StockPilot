@@ -5,6 +5,8 @@ import {
   createCategory,
   createProduct,
   fetchCategories,
+  fetchInventoryBatches,
+  fetchInventoryBatchCatalog,
   fetchInventoryMovements,
   fetchProducts,
   recordStockMovement,
@@ -19,6 +21,7 @@ export const inventoryKeys = {
   categories: (businessId: string) => ["inventory", businessId, "categories"] as const,
   products: (businessId: string) => ["inventory", businessId, "products"] as const,
   movements: (businessId: string) => ["inventory", businessId, "movements"] as const,
+  batches: (businessId: string, productId: string) => ["inventory", businessId, "batches", productId] as const,
 }
 
 export function useInventoryMovements() {
@@ -28,6 +31,28 @@ export function useInventoryMovements() {
     queryKey: inventoryKeys.movements(businessId),
     queryFn: () => fetchInventoryMovements(businessId),
     enabled: Boolean(businessId),
+  })
+}
+
+export function useInventoryBatches(productId: string) {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  return useQuery({
+    queryKey: inventoryKeys.batches(businessId, productId),
+    queryFn: () => fetchInventoryBatches(businessId, productId),
+    enabled: Boolean(businessId && productId),
+  })
+}
+
+
+export function useInventoryBatchCatalog(productIds: string[]) {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  const ids = [...new Set(productIds)].sort()
+  return useQuery({
+    queryKey: ["inventory", businessId, "batch-catalog", ids],
+    queryFn: () => fetchInventoryBatchCatalog(businessId, ids),
+    enabled: Boolean(businessId && ids.length),
   })
 }
 
@@ -59,6 +84,8 @@ export function useInventoryMutations() {
   const businessId = business?.id ?? ""
   const queryClient = useQueryClient()
   const invalidateProducts = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batches"] }),
+    queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batch-catalog"] }),
     queryClient.invalidateQueries({ queryKey: inventoryKeys.products(businessId) }),
     queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),
     queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
@@ -79,6 +106,8 @@ export function useInventoryMutations() {
       onSuccess: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: inventoryKeys.products(businessId) }),
+          queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batches"] }),
+          queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batch-catalog"] }),
           queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(businessId) }),
           queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),
           queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
