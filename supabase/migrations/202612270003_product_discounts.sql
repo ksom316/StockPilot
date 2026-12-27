@@ -39,6 +39,13 @@ alter table public.sale_items
   add column discount_id_snapshot uuid,
   add column list_unit_price_snapshot numeric(19,4) not null default 0 check (list_unit_price_snapshot >= 0),
   add column discount_amount_snapshot numeric(19,4) not null default 0 check (discount_amount_snapshot >= 0),
+  add column discount_title_snapshot text,
+  add column discount_type_snapshot text check (discount_type_snapshot is null or discount_type_snapshot in ('percentage','fixed')),
+  add column discount_value_snapshot numeric(19,4) check (discount_value_snapshot is null or discount_value_snapshot > 0),
+  add constraint sale_items_discount_snapshot_pair_check check (
+    (discount_id_snapshot is null and discount_title_snapshot is null and discount_type_snapshot is null and discount_value_snapshot is null)
+    or (discount_id_snapshot is not null and discount_title_snapshot is not null and discount_type_snapshot is not null and discount_value_snapshot is not null)
+  ),
   add constraint sale_items_discount_fk foreign key (business_id,discount_id_snapshot)
     references public.product_discounts(business_id,id) on delete restrict;
 
@@ -148,6 +155,9 @@ begin
     end if;
     if new.unit_price = v_expected_price then
       new.discount_id_snapshot := v_discount.id;
+      new.discount_title_snapshot := v_discount.title;
+      new.discount_type_snapshot := v_discount.discount_type;
+      new.discount_value_snapshot := v_discount.discount_value;
     end if;
   elsif new.unit_price < v_list_price and v_role not in ('owner','manager') then
     raise exception 'Only owners and managers can apply a manual discount' using errcode = '42501';
