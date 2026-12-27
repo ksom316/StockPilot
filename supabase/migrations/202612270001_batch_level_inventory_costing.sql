@@ -470,7 +470,406 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_items) item
-    join public.products product on product.id::text = item ->> 'product_id'
+    join public.products product
+      on product.id = case
+        when coalesce(item ->> 'product_id', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
+      using errcode = '22023';
+  end if;
+  return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
+end;
+$basis$;
+
+-- The existing transaction function remains responsible for customer, payment,
+-- pricing, sale numbering and the single product-level stock deduction. This
+-- wrapper adds the chosen lot allocation in the same database transaction.
+create or replace function public.record_sale_with_batches(
+  p_items jsonb,
+  p_notes text default null,
+  p_customer_id uuid default null,
+  p_sales_channel text default 'walk_in',
+  p_payment_method text default 'cash'
+)
+returns public.sales
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_sale public.sales%rowtype;
+  v_item jsonb;
+  v_allocation jsonb;
+  v_product_id uuid;
+  v_is_batch_tracked boolean;
+  v_sale_item public.sale_items%rowtype;
+  v_batch public.inventory_batches%rowtype;
+  v_expected numeric(18,3);
+  v_allocated numeric(18,3);
+  v_total_cost numeric(19,4);
+  v_all_costed boolean;
+  v_source_count integer;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'Sale items must be a JSON array' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_items) item
+    group by (item ->> 'product_id')::uuid having count(*) > 1
+  ) then
+    raise exception 'A product may appear only once in a sale' using errcode = '22023';
+  end if;
+
+  -- Suppress automatic FIFO allocation only inside this trusted transaction.
+  -- The private marker cannot be set by an authenticated API client.
+  insert into private.batch_allocation_context (backend_pid, transaction_id)
+  values (pg_catalog.pg_backend_pid(), pg_catalog.txid_current());
+
+  v_sale := public.record_sale_legacy(
+    (select coalesce(jsonb_agg(item - 'batch_allocations'), '[]'::jsonb)
+      from jsonb_array_elements(p_items) item),
+    p_notes, p_customer_id, p_sales_channel, p_payment_method
+  );
+
+  delete from private.batch_allocation_context
+  where backend_pid = pg_catalog.pg_backend_pid()
+    and transaction_id = pg_catalog.txid_current();
+
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_product_id := (v_item ->> 'product_id')::uuid;
+    select product.batch_tracked into v_is_batch_tracked
+    from public.products product
+    where product.id = v_product_id and product.business_id = v_sale.business_id;
+
+    if not coalesce(v_is_batch_tracked, false) then
+      if v_item ? 'batch_allocations' and jsonb_typeof(v_item -> 'batch_allocations') = 'array'
+        and jsonb_array_length(v_item -> 'batch_allocations') > 0 then
+        raise exception 'This product is not tracked by batch' using errcode = '22023';
+      end if;
+      continue;
+    end if;
+
+    select * into v_sale_item
+    from public.sale_items
+    where sale_id = v_sale.id and product_id = v_product_id;
+
+    if jsonb_typeof(v_item -> 'batch_allocations') <> 'array'
+      or jsonb_array_length(v_item -> 'batch_allocations') < 1 then
+      raise exception 'Choose at least one stock batch for each product' using errcode = '22023';
+    end if;
+
+    v_expected := v_sale_item.inventory_quantity;
+    v_allocated := 0;
+    v_total_cost := 0;
+    v_all_costed := true;
+    v_source_count := 0;
+
+    if exists (
+      select 1
+      from jsonb_array_elements(v_item -> 'batch_allocations') allocation
+      group by (allocation ->> 'batch_id')::uuid
+      having count(*) > 1
+    ) then
+      raise exception 'A batch can only be selected once per sale item' using errcode = '22023';
+    end if;
+
+    for v_allocation in
+      select value from jsonb_array_elements(v_item -> 'batch_allocations')
+    loop
+      if coalesce((v_allocation ->> 'quantity')::numeric, 0) <= 0
+        or (v_allocation ->> 'quantity')::numeric <> round((v_allocation ->> 'quantity')::numeric, 3) then
+        raise exception 'Batch quantities must be positive with up to three decimals' using errcode = '22023';
+      end if;
+
+      select * into v_batch
+      from public.inventory_batches
+      where id = (v_allocation ->> 'batch_id')::uuid
+        and business_id = v_sale.business_id
+        and product_id = v_product_id
+      for update;
+
+      if not found or v_batch.remaining_quantity < (v_allocation ->> 'quantity')::numeric then
+        raise exception 'A selected batch no longer has enough stock. Review the batch quantities.' using errcode = '23514';
+      end if;
+
+      v_allocated := v_allocated + (v_allocation ->> 'quantity')::numeric;
+      v_source_count := v_source_count + 1;
+      if v_batch.cost_known then
+        v_total_cost := v_total_cost + round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4);
+      else
+        v_all_costed := false;
+      end if;
+
+      insert into public.sale_item_batch_allocations (
+        business_id, sale_id, sale_item_id, product_id, batch_id, quantity,
+        unit_cost_snapshot, total_cost_snapshot, revenue_snapshot, profit_snapshot
+      ) values (
+        v_sale.business_id, v_sale.id, v_sale_item.id, v_product_id, v_batch.id,
+        (v_allocation ->> 'quantity')::numeric(18,3),
+        case when v_batch.cost_known then v_batch.unit_cost else null end,
+        case when v_batch.cost_known then round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4) else null end,
+        round(v_sale_item.line_total * (v_allocation ->> 'quantity')::numeric / nullif(v_expected, 0), 4),
+        case when v_batch.cost_known then
+          round(v_sale_item.line_total * (v_allocation ->> 'quantity')::numeric / nullif(v_expected, 0)
+            - v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric, 4)
+          else null end
+      );
+
+      update public.inventory_batches
+      set remaining_quantity = remaining_quantity - (v_allocation ->> 'quantity')::numeric
+      where id = v_batch.id;
+    end loop;
+
+    if v_allocated <> v_expected then
+      raise exception 'Batch quantities must add up to the inventory quantity being sold' using errcode = '22023';
+    end if;
+
+    update public.sale_items
+    set estimated_unit_cost_basis = case when v_all_costed then round(v_total_cost / nullif(v_expected, 0), 4) else null end,
+        estimated_cost_source = case when v_all_costed then 'weighted_average'::public.product_cost_source else null end
+    where id = v_sale_item.id;
+
+    -- Recalculate the product's displayed cost from the lots that remain after
+    -- this explicit allocation (the legacy sale trigger ran before allocations).
+    perform private.rebuild_product_weighted_average(v_product_id);
+  end loop;
+
+  return v_sale;
+end;
+$basis$;
+
+-- All clients must use this boundary so batch-tracked products cannot be sold
+-- without an explicit allocation. The function calls record_sale as its owner.
+revoke all on function public.record_sale_legacy(jsonb,text,uuid,text,text) from public, anon, authenticated;
+revoke all on function public.record_sale(jsonb,text,uuid,text,text) from public, anon, authenticated;
+revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.record_sale(jsonb,text,uuid,text,text) to authenticated;
+grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
+
+revoke all on function private.apply_inventory_batch_movement() from public, anon, authenticated;
+
+-- For batch-tracked finished goods, the product-level cost is only a summary
+-- of the remaining lots. Sales must remove the cost of the selected lot(s),
+-- not the moving average of all lots. Raw materials keep the existing
+-- moving-weighted-average ledger unchanged.
+alter function private.rebuild_product_weighted_average(uuid)
+  rename to rebuild_product_weighted_average_legacy;
+
+create function private.rebuild_product_weighted_average(p_product_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_product public.products%rowtype;
+  v_quantity numeric(18,3);
+  v_value numeric(19,4);
+  v_unknown_count bigint;
+  v_previous_setting text := current_setting('basis.internal_cost_update', true);
+begin
+  select * into v_product
+  from public.products
+  where id = p_product_id
+  for update;
+
+  if not found then return; end if;
+
+  if not v_product.batch_tracked then
+    perform private.rebuild_product_weighted_average_legacy(p_product_id);
+    return;
+  end if;
+
+  -- Linked production expenses can still be edited before the first sale.
+  -- Refresh only unsold production lots; once a batch has supplied a sale,
+  -- the existing production-cost lock protects its historical cost.
+  update public.inventory_batches lot
+  set unit_cost = case
+        when costs.line_count > 0 and costs.line_count = costs.costed_count
+          then round((costs.material_cost + costs.expense_cost) / lot.initial_quantity, 4)
+        else null
+      end,
+      cost_known = (costs.line_count > 0 and costs.line_count = costs.costed_count)
+  from (
+    select batch.id,
+      count(material.id) as line_count,
+      count(material.total_cost_snapshot) as costed_count,
+      coalesce(sum(material.total_cost_snapshot), 0)::numeric(19,4) as material_cost,
+      coalesce((
+        select sum(expense.amount)
+        from public.expenses expense
+        where expense.production_batch_id = batch.id
+          and expense.business_id = batch.business_id
+          and not expense.voided
+      ), 0)::numeric(19,4) as expense_cost
+    from public.inventory_batches batch
+    left join public.production_batch_ingredients material
+      on material.batch_id = batch.source_reference
+     and material.business_id = batch.business_id
+    where batch.business_id = v_product.business_id
+      and batch.product_id = p_product_id
+      and batch.source_type = 'production'
+      and batch.source_reference is not null
+      and not exists (
+        select 1 from public.sale_item_batch_allocations allocation
+        where allocation.batch_id = batch.id
+      )
+    group by batch.id
+  ) costs
+  where lot.id = costs.id;
+
+  select coalesce(sum(lot.remaining_quantity), 0),
+    coalesce(sum(lot.remaining_quantity * lot.unit_cost)
+      filter (where lot.cost_known), 0)::numeric(19,4),
+    count(*) filter (where lot.remaining_quantity > 0 and not lot.cost_known)
+  into v_quantity, v_value, v_unknown_count
+  from public.inventory_batches lot
+  where lot.business_id = v_product.business_id
+    and lot.product_id = p_product_id;
+
+  if v_quantity <> v_product.current_quantity then
+    raise exception 'Batch stock does not match the product quantity for product %', p_product_id
+      using errcode = '23514';
+  end if;
+
+  perform set_config('basis.internal_cost_update', 'on', true);
+  if v_quantity > 0 and v_unknown_count = 0 then
+    update public.products
+    set cost_price = round(v_value / v_quantity, 4),
+        cost_source = 'weighted_average'
+    where id = p_product_id;
+  elsif v_quantity > 0 then
+    update public.products
+    set cost_source = 'unknown'
+    where id = p_product_id;
+  else
+    update public.products
+    set cost_source = 'unknown'
+    where id = p_product_id;
+  end if;
+  perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
+exception when others then
+  perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
+  raise;
+end;
+$basis$;
+
+revoke all on function private.rebuild_product_weighted_average(uuid) from public, anon, authenticated;
+
+-- A production expense is locked only after stock from that exact production
+-- batch has been sold. Sales from older or newer batches must not lock it.
+create or replace function private.prevent_late_production_cost_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_batch_ids uuid[];
+  v_batch_id uuid;
+  v_product_id uuid;
+begin
+  if tg_op = 'INSERT' then
+    v_batch_ids := array[new.production_batch_id];
+  elsif tg_op = 'DELETE' then
+    v_batch_ids := array[old.production_batch_id];
+  else
+    v_batch_ids := array[old.production_batch_id, new.production_batch_id];
+  end if;
+
+  for v_product_id in
+    select distinct recipe.product_id
+    from public.production_batches batch
+    join public.recipes recipe
+      on recipe.id = batch.recipe_id
+     and recipe.business_id = batch.business_id
+    where batch.id = any(array_remove(v_batch_ids, null))
+    order by recipe.product_id
+  loop
+    perform 1
+    from public.products product
+    where product.id = v_product_id
+    for update;
+  end loop;
+
+  for v_batch_id in
+    select distinct ids.batch_id
+    from unnest(array_remove(v_batch_ids, null)) as ids(batch_id)
+  loop
+    if exists (
+      select 1
+      from public.inventory_batches lot
+      join public.sale_item_batch_allocations allocation
+        on allocation.batch_id = lot.id
+       and allocation.business_id = lot.business_id
+      where lot.source_type = 'production'
+        and lot.source_reference = v_batch_id
+    ) then
+      raise exception 'Production costs cannot be changed after stock from this batch has been sold'
+        using errcode = '23514';
+    end if;
+  end loop;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$basis$;
+
+-- The existing movement trigger replays the product cost immediately after a
+-- stock movement. During the batch-aware sale wrapper the selected lots have
+-- not been deducted yet, so defer this replay until explicit allocations finish.
+create or replace function private.rebuild_product_weighted_average_after_movement()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_unit_cost numeric(19,4);
+  v_cost_source public.product_cost_source;
+begin
+  if exists (
+    select 1
+    from private.batch_allocation_context context
+    join public.products product
+      on product.id = new.product_id and product.batch_tracked
+    where context.backend_pid = pg_catalog.pg_backend_pid()
+      and context.transaction_id = pg_catalog.txid_current()
+  ) then
+    return new;
+  end if;
+
+  perform private.rebuild_product_weighted_average(new.product_id);
+
+  if new.source_type::text = 'sales' and new.source_reference is not null then
+    select movement.unit_cost_snapshot, movement.cost_source_snapshot
+      into v_unit_cost, v_cost_source
+    from public.inventory_movements movement
+    where movement.id = new.id;
+
+    update public.sale_items
+    set estimated_unit_cost_basis = v_unit_cost,
+        estimated_cost_source = case when v_unit_cost is null then null else v_cost_source end
+    where sale_id = new.source_reference
+      and product_id = new.product_id
+      and business_id = new.business_id;
+  end if;
+  return new;
+end;
+$basis$;
+
+revoke all on function private.rebuild_product_weighted_average_after_movement() from public, anon, authenticated;
+
+comment on table public.inventory_batches is
+  'Remaining stock lots with independent, immutable unit-cost snapshots for batch-aware inventory.';
+comment on table public.sale_item_batch_allocations is
+  'Immutable sale-to-lot allocations with batch-specific cost, revenue and profit snapshots.';
+comment on function public.record_sale_with_batches(jsonb,text,uuid,text,text) is
+  'Atomically records mixed tracked and untracked products. Batch-tracked products require explicit allocations; ordinary products keep weighted-average costing.';
+
+          then (item ->> 'product_id')::uuid
+        else null
+      end
     where product.batch_tracked
   ) then
     raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
