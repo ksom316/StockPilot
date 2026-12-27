@@ -1,4 +1,8 @@
 -- Inventory write-offs with explicit batch allocation and immutable loss-cost snapshots.
+-- The composite key supports tenant-safe foreign keys from write-off records.
+create unique index if not exists inventory_movements_business_id_id_key
+  on public.inventory_movements(business_id,id);
+
 create table public.inventory_write_offs (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
@@ -104,7 +108,7 @@ begin
     or p_quantity > 999999999999999.999 then
     raise exception 'Write-off quantity must be positive with up to three decimals' using errcode = '22023';
   end if;
-  if p_reason not in ('expired','spoiled','damaged','lost','other') then
+  if p_reason is null or p_reason not in ('expired','spoiled','damaged','lost','other') then
     raise exception 'Choose a valid write-off reason' using errcode = '22023';
   end if;
   if p_notes is not null and length(btrim(p_notes)) > 1000 then
