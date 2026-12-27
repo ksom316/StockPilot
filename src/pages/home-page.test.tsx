@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { describe, expect, it } from "vitest"
 
 import { HomePage } from "@/pages/home-page"
-import { createAuthValue, TestAuthProvider } from "@/test/auth-test-utils"
+import { createAuthValue, testSession, TestAuthProvider } from "@/test/auth-test-utils"
 
 describe("HomePage", () => {
   it("communicates the inventory-first product and exposes public actions", () => {
