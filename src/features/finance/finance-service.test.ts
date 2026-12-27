@@ -24,7 +24,7 @@ describe("finance service", () => {
     mock.rpc.mockResolvedValue({ data: { id: "e1", category_id: "c1", category_name: "Rent", amount: "12.3456", expense_date: "2026-09-01", description: "Rent", notes: null, created_by: "u1", created_at: "2026-09-01T10:00:00Z", updated_by: "u1", updated_at: "2026-09-01T10:00:00Z", voided: false, void_reason: null, voided_by: null, voided_at: null }, error: null })
     const input = { categoryId: "c1", amount: "12.3456", expenseDate: "2026-09-01", description: " Rent ", notes: null }
     await createExpense("b1", input)
-    expect(mock.rpc).toHaveBeenNthCalledWith(1, "create_expense", expect.objectContaining({ p_business_id: "b1", p_category_id: "c1", p_amount: "12.3456", p_description: "Rent" }))
+    expect(mock.rpc).toHaveBeenNthCalledWith(1, "create_expense_for_production_batch", expect.objectContaining({ p_business_id: "b1", p_category_id: "c1", p_amount: "12.3456", p_description: "Rent" }))
     await updateExpense("e1", input)
     expect(mock.rpc).toHaveBeenNthCalledWith(2, "update_expense", expect.objectContaining({ p_expense_id: "e1", p_amount: "12.3456" }))
     expect(JSON.stringify(mock.rpc.mock.calls)).not.toContain("actor")
