@@ -238,6 +238,16 @@ describe("sales checkout", () => {
     }))
   })
 
+  it("adds a product directly from search results without a separate selection step", async () => {
+    const user = userEvent.setup()
+    renderCheckout()
+    await user.type(screen.getByRole("searchbox", { name: /find a product/i }), "Coffee")
+    await user.click(screen.getByRole("button", { name: /Coffee Beans.*8.5 kg available/i }))
+    expect(screen.getByRole("list", { name: /items in current sale/i })).toHaveTextContent("Coffee Beans")
+    expect(screen.getByRole("list", { name: /items in current sale/i })).toHaveTextContent("1 kg")
+    expect(screen.getByRole("searchbox", { name: /find a product/i })).toHaveValue("")
+  })
+
   it("does not add a line that would exceed the database total precision", async () => {
     const user = userEvent.setup()
     inventoryMocks.data = products.map((product) => product.id === "p1" || product.id === "p2"
