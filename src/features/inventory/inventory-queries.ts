@@ -84,6 +84,8 @@ export function useInventoryMutations() {
   const businessId = business?.id ?? ""
   const queryClient = useQueryClient()
   const invalidateProducts = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batches"] }),
+    queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batch-catalog"] }),
     queryClient.invalidateQueries({ queryKey: inventoryKeys.products(businessId) }),
     queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),
     queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
@@ -104,6 +106,8 @@ export function useInventoryMutations() {
       onSuccess: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: inventoryKeys.products(businessId) }),
+          queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batches"] }),
+          queryClient.invalidateQueries({ queryKey: ["inventory", businessId, "batch-catalog"] }),
           queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(businessId) }),
           queryClient.invalidateQueries({ queryKey: analyticsKeys.overviews(businessId) }),
           queryClient.invalidateQueries({ queryKey: smartInventoryKeys.snapshots(businessId) }),
