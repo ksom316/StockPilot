@@ -198,6 +198,26 @@ begin
 end;
 $basis$;
 
+-- Purchasing normally copies the latest receipt cost onto the product.
+-- For batch-tracked goods, the receipt trigger below creates a separate lot and
+-- the remaining-lot replay derives the product's display average instead.
+create or replace function private.mark_received_cost_known()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+begin
+  update public.products
+  set cost_price = new.base_unit_cost,
+      cost_source = 'purchasing'
+  where id = new.product_id
+    and business_id = new.business_id
+    and not batch_tracked;
+  return new;
+end;
+$basis$;
+
 -- Batch-tracked cost is derived from the remaining lot values. Prevent direct
 -- catalog edits from temporarily making the displayed average disagree with
 -- those lot values; the trusted ledger replay sets this private marker.
