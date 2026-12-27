@@ -15,6 +15,8 @@ export interface InventoryBatch {
   costKnown: boolean
 }
 
+export interface ProductDiscount { id: string; title: string; discountType: 'percentage' | 'fixed'; discountValue: string; startsAt: string; endsAt: string | null; isActive: boolean }
+
 export interface Product {
   id: string
   businessId: string
@@ -33,6 +35,7 @@ export interface Product {
   isActive: boolean
   batchTracked?: boolean
   sellingUnits?: SellingUnit[]
+  discount?: ProductDiscount | null
 }
 
 export interface SellingUnit {
@@ -125,3 +128,7 @@ export interface InventoryWriteOff {
   costKnown: boolean
   createdAt: string
 }
+
+export interface InventoryGiveawayAllocationInput { batchId: string; quantity: string }
+export interface InventoryGiveawayInput { productId: string; quantity: string; recipient: string | null; reason: string | null; batchAllocations: InventoryGiveawayAllocationInput[]; requestId: string }
+export interface InventoryGiveaway { id: string; productId: string; productName: string; quantity: string; baseUnit: string; recipient: string | null; reason: string | null; totalCost: string | null; costKnown: boolean; createdAt: string }

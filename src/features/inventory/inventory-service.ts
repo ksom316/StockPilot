@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, InventoryWriteOffReason, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, InventoryWriteOffReason, InventoryGiveaway, InventoryGiveawayInput, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -26,7 +26,7 @@ export async function fetchCategories(businessId: string): Promise<Category[]> {
 export async function fetchProducts(businessId: string): Promise<Product[]> {
   const { data, error } = await requireClient()
     .from("products")
-    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, batch_tracked, categories(name), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
+    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, batch_tracked, categories(name), product_discounts(id,title,discount_type,discount_value_text:discount_value::text,starts_at,ends_at,is_active), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
     .eq("business_id", businessId)
     .order("name")
 
@@ -50,6 +50,7 @@ export async function fetchProducts(businessId: string): Promise<Product[]> {
       lowStockThreshold: row.low_stock_threshold_text,
       isActive: row.is_active,
       batchTracked: Boolean(row.batch_tracked),
+      discount: (() => { const discount = (row.product_discounts ?? [])[0]; return discount ? { id: discount.id, title: discount.title, discountType: discount.discount_type, discountValue: discount.discount_value_text, startsAt: discount.starts_at, endsAt: discount.ends_at, isActive: discount.is_active } : null })(),
       sellingUnits: (row.product_selling_units ?? []).map((unit) => ({ id: unit.id, unit: unit.unit, conversionQuantity: unit.conversion_quantity_text, sellingPrice: unit.selling_price_text })),
     }
   })
@@ -249,5 +250,34 @@ export async function fetchInventoryWriteOffs(businessId: string): Promise<Inven
       costKnown: row.cost_known,
       createdAt: row.created_at,
     }
+  })
+}
+
+export async function saveProductDiscount(productId: string, input: { title: string; discountType: "percentage" | "fixed"; discountValue: string; startsAt: string; endsAt: string | null; isActive: boolean }): Promise<void> {
+  const { error } = await requireClient().rpc("save_product_discount", {
+    p_product_id: productId, p_title: input.title, p_discount_type: input.discountType,
+    p_discount_value: input.discountValue, p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt, p_is_active: input.isActive,
+  })
+  if (error) throw new InventoryDataError(error.code === "42501" ? "Only owners and managers can manage discounts." : error.message || "We couldn't save this discount.", error.code)
+}
+
+export async function recordInventoryGiveaway(input: InventoryGiveawayInput): Promise<void> {
+  const { error } = await requireClient().rpc("record_inventory_giveaway", {
+    p_product_id: input.productId, p_quantity: input.quantity, p_recipient: input.recipient,
+    p_reason: input.reason, p_batch_allocations: input.batchAllocations.map((item) => ({ batch_id: item.batchId, quantity: item.quantity })),
+    p_request_id: input.requestId,
+  })
+  if (error) throw new InventoryDataError(error.code === "42501" ? "Only owners and managers can record giveaways." : error.message || "We couldn't record this giveaway.", error.code)
+}
+
+export async function fetchInventoryGiveaways(businessId: string): Promise<InventoryGiveaway[]> {
+  const { data, error } = await requireClient().from("inventory_giveaways")
+    .select("id,product_id,quantity_text:quantity::text,recipient,reason,total_cost_text:total_cost::text,cost_known,created_at,products(name,base_unit)")
+    .eq("business_id", businessId).order("created_at", { ascending: false })
+  if (error) throw new InventoryDataError("We couldn't load giveaway history.", error.code)
+  return (data ?? []).map((row) => {
+    const product = row.products as unknown as { name: string; base_unit: string } | null
+    return { id: row.id, productId: row.product_id, productName: product?.name ?? "Unknown product", quantity: row.quantity_text, baseUnit: product?.base_unit ?? "unit", recipient: row.recipient, reason: row.reason, totalCost: row.total_cost_text, costKnown: row.cost_known, createdAt: row.created_at }
   })
 }

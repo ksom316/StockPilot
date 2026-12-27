@@ -30,8 +30,26 @@ interface CartLine {
   batchAllocations: Array<{ batchId: string; quantity: string }> | null
 }
 
+function activeDiscount(product: Product) {
+  const discount = product.discount
+  return discount?.isActive && new Date(discount.startsAt).getTime() <= Date.now() && (!discount.endsAt || new Date(discount.endsAt).getTime() > Date.now()) ? discount : null
+}
+
+function discountedPrice(price: string, product: Product) {
+  const discount = activeDiscount(product)
+  if (!discount) return price
+  const amount = Number(price)
+  const value = Number(discount.discountValue)
+  const result = Math.max(0, discount.discountType === "percentage" ? amount * (1 - value / 100) : amount - value)
+  return (Math.round(result * 10000) / 10000).toFixed(4)
+}
+
+function originalSellingPrice(product: Product, unit: string) {
+  return unit === product.baseUnit ? product.sellingPrice : product.sellingUnits?.find(option => option.unit === unit)?.sellingPrice ?? product.sellingPrice
+}
+
 function sellingOptions(product: Product) {
-  return [{ unit: product.baseUnit, conversionQuantity: "1", sellingPrice: product.sellingPrice }, ...(product.sellingUnits ?? [])]
+  return [{ unit: product.baseUnit, conversionQuantity: "1", sellingPrice: discountedPrice(product.sellingPrice, product) }, ...(product.sellingUnits ?? []).map(unit => ({ ...unit, sellingPrice: discountedPrice(unit.sellingPrice, product) }))]
 }
 
 function convertedInventoryQuantity(quantity: string, conversionQuantity: string) {
@@ -50,7 +68,7 @@ interface FieldErrors {
 }
 
 export function SalesCheckoutPage() {
-  const { business, enabledModules } = useBusiness()
+  const { business, enabledModules, role } = useBusiness()
   const customersEnabled = enabledModules.includes("customers")
   const customerLookup = useCustomerLookup()
   const customerMutations = useCustomerMutations()
@@ -143,7 +161,7 @@ export function SalesCheckoutPage() {
       setSellingUnit(existing.sellingUnit)
     } else if (!preservePrice) {
       const product = activeProducts.find((item) => item.id === productId)
-      setUnitPrice(product?.sellingPrice ?? "")
+      setUnitPrice(product ? sellingOptions(product)[0].sellingPrice : "")
       setSellingUnit(product?.baseUnit ?? "")
     }
   }
@@ -168,7 +186,7 @@ export function SalesCheckoutPage() {
       name: product.name,
       sku: product.sku,
       quantity: nextQuantity,
-      unitPrice: existing?.unitPrice ?? product.sellingPrice,
+      unitPrice: existing?.unitPrice ?? sellingOptions(product)[0].sellingPrice,
       sellingUnit: product.baseUnit,
       sellingConversionQuantity: "1",
       batchAllocations: existing ? null : null,
@@ -359,13 +377,13 @@ export function SalesCheckoutPage() {
             <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><PackagePlus aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold" id="select-products-heading">Add products</h2><p className="text-sm text-muted-foreground">Browse your products or search by name or SKU. Select any product to add one unit.</p></div></div>
             <form className="mt-5 space-y-4" noValidate onSubmit={addItem}>
               <label className="block space-y-1.5"><span className="text-sm font-medium">Find a product <span className="font-normal text-muted-foreground">(optional)</span></span><input autoComplete="off" className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => setSearch(event.target.value)} placeholder="Search by product name or SKU" type="search" value={search} /></label>
-              <div aria-label="Available products" className="max-h-[28rem] overflow-y-auto rounded-lg border border-border divide-y divide-border">{matchingProducts.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No active products match that search.</p> : matchingProducts.map((product) => <button className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary" key={product.id} onClick={() => addProductQuick(product)} type="button"><span className="min-w-0"><span className="block truncate text-sm font-medium">{product.name}</span><span className="block text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku} · ` : ""}{formatQuantity(product.currentQuantity)} {product.baseUnit} available</span></span><span className="shrink-0 text-sm font-medium">{formatSaleMoney(product.sellingPrice, business?.currency ?? "USD")} <Plus aria-hidden="true" className="inline size-4" /></span></button>)}</div>
+              <div aria-label="Available products" className="max-h-[28rem] overflow-y-auto rounded-lg border border-border divide-y divide-border">{matchingProducts.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No active products match that search.</p> : matchingProducts.map((product) => <button className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary" key={product.id} onClick={() => addProductQuick(product)} type="button"><span className="min-w-0"><span className="block truncate text-sm font-medium">{product.name}</span><span className="block text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku} · ` : ""}{formatQuantity(product.currentQuantity)} {product.baseUnit} available</span></span><span className="shrink-0 text-sm font-medium">{activeDiscount(product) && <span className="mr-1 text-xs text-muted-foreground line-through">{formatSaleMoney(product.sellingPrice,business?.currency ?? "USD")}</span>}{formatSaleMoney(sellingOptions(product)[0].sellingPrice, business?.currency ?? "USD")}{activeDiscount(product) && <span className="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">Discount</span>} <Plus aria-hidden="true" className="inline size-4" /></span></button>)}</div>
               <label className="sr-only">Product<select aria-label="Product" onChange={(event) => selectProduct(event.target.value)} value={selectedProductId}><option value="">Choose a product</option>{matchingProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · SKU {product.sku} · {formatQuantity(product.currentQuantity)} {product.baseUnit} available</option>)}</select></label>
               {selectedProduct && <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-words font-medium">{selectedProduct.name}</span><span className="text-muted-foreground">SKU {selectedProduct.sku}</span></div><p className="mt-1 text-muted-foreground">Available stock: <span className="font-medium text-foreground">{formatQuantity(selectedProduct.currentQuantity)} {selectedProduct.baseUnit}</span></p></div>}
               {selectedProduct && <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-1.5"><span className="text-sm font-medium">Selling unit</span><select aria-label="Selling unit" className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => selectSellingUnit(event.target.value)} value={sellingUnit}>{sellingOptions(selectedProduct).map((option) => <option key={option.unit} value={option.unit}>{option.unit} · {formatSaleMoney(option.sellingPrice, business?.currency ?? "USD")}</option>)}</select>{sellingUnit !== selectedProduct.baseUnit && <span className="block text-xs text-muted-foreground">1 {sellingUnit} = {sellingOptions(selectedProduct).find((option) => option.unit === sellingUnit)?.conversionQuantity} {selectedProduct.baseUnit}</span>}</label>
                 <label className="block space-y-1.5"><span className="text-sm font-medium">Quantity ({sellingUnit || selectedProduct.baseUnit})</span><input aria-describedby={errors.quantity ? "sale-quantity-error" : "sale-quantity-help"} aria-invalid={Boolean(errors.quantity)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" inputMode="decimal" onChange={(event) => { setQuantity(event.target.value); setErrors((current) => ({ ...current, quantity: undefined })) }} value={quantity} /><span className="block text-xs text-muted-foreground" id="sale-quantity-help">Up to 3 decimal places.</span>{errors.quantity && <span className="block text-sm text-destructive" id="sale-quantity-error">{errors.quantity}</span>}</label>
-                <label className="block space-y-1.5"><span className="text-sm font-medium">Unit price</span><input aria-describedby={errors.price ? "sale-price-error" : "sale-price-help"} aria-invalid={Boolean(errors.price)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" inputMode="decimal" onChange={(event) => { setUnitPrice(event.target.value); setErrors((current) => ({ ...current, price: undefined })) }} value={unitPrice} /><span className="block text-xs text-muted-foreground" id="sale-price-help">Transaction price; does not change catalog price. Up to 4 decimals.</span>{errors.price && <span className="block text-sm text-destructive" id="sale-price-error">{errors.price}</span>}</label>
+                <label className="block space-y-1.5"><span className="text-sm font-medium">Unit price</span>{activeDiscount(selectedProduct) && <span className="block text-xs text-primary">{activeDiscount(selectedProduct)?.title} · discounted price</span>}<input aria-describedby={errors.price ? "sale-price-error" : "sale-price-help"} aria-invalid={Boolean(errors.price)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" inputMode="decimal" readOnly={Boolean(activeDiscount(selectedProduct) && role !== "owner" && role !== "manager")} onChange={(event) => { setUnitPrice(event.target.value); setErrors((current) => ({ ...current, price: undefined })) }} value={unitPrice} /><span className="block text-xs text-muted-foreground" id="sale-price-help">Transaction price; does not change catalog price. Up to 4 decimals.</span>{errors.price && <span className="block text-sm text-destructive" id="sale-price-error">{errors.price}</span>}</label>
               </div>}
               {selectedProduct && <div className="flex flex-wrap gap-2"><Button className="w-full sm:w-auto" disabled={recordSale.isPending} type="submit"><Plus aria-hidden="true" className="mr-2 size-4" />{editingLine ? "Update item in sale" : "Add to sale"}</Button>{editingLine && <Button onClick={cancelEditing} type="button" variant="outline">Cancel editing</Button>}</div>}
             </form>
@@ -380,7 +398,7 @@ export function SalesCheckoutPage() {
               const allocatedQuantity = visibleAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0)
               const requiredQuantity = Number(line.quantity) * Number(line.sellingConversionQuantity)
               const allocationMatches = Math.abs(allocatedQuantity - requiredQuantity) <= 0.0005
-              return <li className="py-4 first:pt-0" key={line.productId}><div className="flex flex-col gap-3 sm:flex-row sm:items-start"><div className="min-w-0 flex-1"><button className="break-words text-left font-medium text-primary hover:underline" onClick={() => editLine(line)} type="button">{line.name}</button><p className="mt-0.5 text-xs text-muted-foreground">SKU {line.sku}</p><p className="mt-2 text-sm text-muted-foreground">{line.quantity} {line.sellingUnit} × {formatSaleMoney(line.unitPrice, business?.currency ?? "USD")} = <span className="font-medium text-foreground">{lineTotal === null ? "—" : formatSaleMoney(lineTotal, business?.currency ?? "USD")}</span></p><p className="mt-1 text-xs text-muted-foreground">{liveProduct ? `${formatQuantity(liveProduct.currentQuantity)} ${liveProduct.baseUnit} available` : "Product no longer active"}</p>{liveProduct?.batchTracked && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-sm font-medium">Choose which batches to use</p><p className="mt-1 text-xs text-muted-foreground">Enter how much of this product should come from each batch. You can split the sale across batches.</p>{batchCatalog.isLoading ? <p className="mt-2 text-xs text-muted-foreground">Loading batches…</p> : (batchCatalog.data?.[line.productId] ?? []).map((batch) => <label className="mt-3 grid grid-cols-[1fr_100px] items-center gap-2 text-sm" key={batch.batchId}><span><span className="block font-medium">Quantity from {batch.label}</span><span className="block text-xs text-muted-foreground">{formatQuantity(batch.remainingQuantity)} {liveProduct.baseUnit} available</span></span><input aria-label={"Quantity from " + batch.label} className="h-9 rounded-md border border-border bg-background px-2" inputMode="decimal" min="0" max={batch.remainingQuantity} onChange={(event) => setCart((current) => current.map((item) => {
+              return <li className="py-4 first:pt-0" key={line.productId}><div className="flex flex-col gap-3 sm:flex-row sm:items-start"><div className="min-w-0 flex-1"><button className="break-words text-left font-medium text-primary hover:underline" onClick={() => editLine(line)} type="button">{line.name}</button><p className="mt-0.5 text-xs text-muted-foreground">SKU {line.sku}</p><p className="mt-2 text-sm text-muted-foreground">{liveProduct && activeDiscount(liveProduct) && <span className="mr-1 text-xs line-through">{formatSaleMoney(originalSellingPrice(liveProduct,line.sellingUnit),business?.currency ?? "USD")}</span>}{line.quantity} {line.sellingUnit} × {formatSaleMoney(line.unitPrice, business?.currency ?? "USD")} = <span className="font-medium text-foreground">{lineTotal === null ? "—" : formatSaleMoney(lineTotal, business?.currency ?? "USD")}</span></p><p className="mt-1 text-xs text-muted-foreground">{liveProduct ? `${formatQuantity(liveProduct.currentQuantity)} ${liveProduct.baseUnit} available` : "Product no longer active"}</p>{liveProduct?.batchTracked && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-sm font-medium">Choose which batches to use</p><p className="mt-1 text-xs text-muted-foreground">Enter how much of this product should come from each batch. You can split the sale across batches.</p>{batchCatalog.isLoading ? <p className="mt-2 text-xs text-muted-foreground">Loading batches…</p> : (batchCatalog.data?.[line.productId] ?? []).map((batch) => <label className="mt-3 grid grid-cols-[1fr_100px] items-center gap-2 text-sm" key={batch.batchId}><span><span className="block font-medium">Quantity from {batch.label}</span><span className="block text-xs text-muted-foreground">{formatQuantity(batch.remainingQuantity)} {liveProduct.baseUnit} available</span></span><input aria-label={"Quantity from " + batch.label} className="h-9 rounded-md border border-border bg-background px-2" inputMode="decimal" min="0" max={batch.remainingQuantity} onChange={(event) => setCart((current) => current.map((item) => {
                 if (item.productId !== line.productId) return item
                 const allocations = visibleAllocations.filter((allocation) => allocation.batchId !== batch.batchId)
                 if (event.target.value) allocations.push({ batchId: batch.batchId, quantity: event.target.value })
