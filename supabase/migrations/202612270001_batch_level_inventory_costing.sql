@@ -518,7 +518,7 @@ begin
       on product.id::text = item ->> 'product_id'
     where product.batch_tracked
   ) then
-    raise exception 'Batch-tracked products require explicit stock batch allocations. Use record_sale_with_batches.'
+    raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
       using errcode = '22023';
   end if;
 
