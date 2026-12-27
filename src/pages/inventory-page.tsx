@@ -10,7 +10,7 @@ import { Table, TableBody, TableContainer, TableHead, TableRow, Td, Th } from "@
 import { useBusiness } from "@/features/business/business-context"
 import { CategoryManagerDialog } from "@/features/inventory/category-manager-dialog"
 import { formatMoney, formatQuantity, getStockState, type StockState } from "@/features/inventory/inventory-format"
-import { useInventoryCatalog, useInventoryMutations } from "@/features/inventory/inventory-queries"
+import { useInventoryBatches, useInventoryCatalog, useInventoryMutations } from "@/features/inventory/inventory-queries"
 import type { Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { ProductFormDialog } from "@/features/inventory/product-form-dialog"
 import { StockOperationDialog } from "@/features/inventory/stock-operation-dialog"
@@ -151,10 +151,19 @@ export function InventoryPage() {
   )
 }
 
+function BatchSummary({ product }: { product: Product }) {
+  const batches = useInventoryBatches(product.batchTracked ? product.id : "")
+  if (!product.batchTracked) return null
+  return <div className="mt-2 rounded-md border border-border bg-muted/20 p-2 text-xs">
+    <p className="font-medium">Stock batches</p>
+    {batches.isLoading ? <p className="mt-1 text-muted-foreground">Loading batches…</p> : batches.isError ? <p className="mt-1 text-destructive">Batch details unavailable.</p> : batches.data?.length ? <ul className="mt-1 space-y-1">{batches.data.map((batch) => <li className="flex flex-wrap justify-between gap-2" key={batch.batchId}><span>{batch.label}</span><span className="tabular-nums">{formatQuantity(batch.remainingQuantity)} {product.baseUnit}{batch.costKnown && batch.unitCost !== null ? ` · ${formatMoney(batch.unitCost, "GHS")} / unit` : " · Cost unknown"}</span></li>)}</ul> : <p className="mt-1 text-muted-foreground">No available batches.</p>}
+  </div>
+}
+
 function ProductRow({ product, currency, canManage, onEdit, onStock, onManageSuppliers }: { product: Product; currency: string; canManage: boolean; onEdit: () => void; onStock: () => void; onManageSuppliers: () => void }) {
   const stockState = getStockState(product.currentQuantity, product.lowStockThreshold)
   return <TableRow className={!product.isActive ? "opacity-60" : "hover:bg-muted/30"}>
-    <Td><p className="font-medium">{product.name}</p><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"}{!product.isActive && " · Inactive"}</p></Td>
+    <Td><p className="font-medium">{product.name}</p><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"}{!product.isActive && " · Inactive"}</p><BatchSummary product={product} /></Td>
     <Td className="text-muted-foreground">{product.categoryName ?? "Uncategorized"}</Td>
     <Td align="right">{formatMoney(product.sellingPrice, currency)}</Td>
     <Td align="right" className="font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</Td>
@@ -165,5 +174,5 @@ function ProductRow({ product, currency, canManage, onEdit, onStock, onManageSup
 
 function ProductCard({ product, currency, canManage, onEdit, onStock, onManageSuppliers }: { product: Product; currency: string; canManage: boolean; onEdit: () => void; onStock: () => void; onManageSuppliers: () => void }) {
   const stockState = getStockState(product.currentQuantity, product.lowStockThreshold)
-  return <article className={`rounded-lg border border-border bg-card p-4 ${!product.isActive ? "opacity-60" : ""}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold">{product.name}</h2><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"} · {product.categoryName ?? "Uncategorized"}</p></div>{canManage && <Button aria-label={`Edit ${product.name}`} className="shrink-0" onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button>}</div><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-muted-foreground">Selling price</p><p className="mt-1 font-medium">{formatMoney(product.sellingPrice, currency)} / {product.baseUnit}</p></div><div><p className="text-xs text-muted-foreground">Quantity</p><p className="mt-1 font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</p></div></div><p className="mt-3 text-xs text-muted-foreground">Purchased as: 1 {product.purchaseUnit} = {formatQuantity(product.purchaseConversionQuantity)} {product.baseUnit}</p><ProductSupplierSummary onManage={onManageSuppliers} productId={product.id} /><div className="mt-4 flex items-center justify-between"><StockBadge state={stockState} />{!product.isActive && <span className="text-xs text-muted-foreground">Inactive</span>}</div><div className="mt-4 grid grid-cols-2 gap-2"><Button asChild className="w-full" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History className="mr-2 size-4" />History</Link></Button>{canManage && <Button className="w-full" onClick={onStock} variant="outline"><ArrowUpDown className="mr-2 size-4" />Manage stock</Button>}</div></article>
+  return <article className={`rounded-lg border border-border bg-card p-4 ${!product.isActive ? "opacity-60" : ""}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold">{product.name}</h2><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"} · {product.categoryName ?? "Uncategorized"}</p></div>{canManage && <Button aria-label={`Edit ${product.name}`} className="shrink-0" onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button>}</div><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-muted-foreground">Selling price</p><p className="mt-1 font-medium">{formatMoney(product.sellingPrice, currency)} / {product.baseUnit}</p></div><div><p className="text-xs text-muted-foreground">Quantity</p><p className="mt-1 font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</p></div></div><p className="mt-3 text-xs text-muted-foreground">Purchased as: 1 {product.purchaseUnit} = {formatQuantity(product.purchaseConversionQuantity)} {product.baseUnit}</p><BatchSummary product={product} /><ProductSupplierSummary onManage={onManageSuppliers} productId={product.id} /><div className="mt-4 flex items-center justify-between"><StockBadge state={stockState} />{!product.isActive && <span className="text-xs text-muted-foreground">Inactive</span>}</div><div className="mt-4 grid grid-cols-2 gap-2"><Button asChild className="w-full" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History className="mr-2 size-4" />History</Link></Button>{canManage && <Button className="w-full" onClick={onStock} variant="outline"><ArrowUpDown className="mr-2 size-4" />Manage stock</Button>}</div></article>
 }
