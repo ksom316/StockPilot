@@ -357,6 +357,7 @@ declare
   v_item jsonb;
   v_allocation jsonb;
   v_product_id uuid;
+  v_is_batch_tracked boolean;
   v_sale_item public.sale_items%rowtype;
   v_batch public.inventory_batches%rowtype;
   v_expected numeric(18,3);
@@ -383,6 +384,18 @@ begin
   for v_item in select value from jsonb_array_elements(p_items)
   loop
     v_product_id := (v_item ->> 'product_id')::uuid;
+    select product.batch_tracked into v_is_batch_tracked
+    from public.products product
+    where product.id = v_product_id and product.business_id = v_sale.business_id;
+
+    if not coalesce(v_is_batch_tracked, false) then
+      if v_item ? 'batch_allocations' and jsonb_typeof(v_item -> 'batch_allocations') = 'array'
+        and jsonb_array_length(v_item -> 'batch_allocations') > 0 then
+        raise exception 'This product is not tracked by batch' using errcode = '22023';
+      end if;
+      continue;
+    end if;
+
     select * into v_sale_item
     from public.sale_items
     where sale_id = v_sale.id and product_id = v_product_id;
@@ -471,7 +484,9 @@ exception when others then
 end;
 $basis$;
 
--- Keep the established record_sale grant for existing clients; its stock-out movement uses FIFO.
+-- All clients must use this boundary so batch-tracked products cannot be sold
+-- without an explicit allocation. The function calls record_sale as its owner.
+revoke all on function public.record_sale(jsonb,text,uuid,text,text) from public, anon, authenticated;
 revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text) from public, anon, authenticated;
 grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
 
@@ -482,4 +497,4 @@ comment on table public.inventory_batches is
 comment on table public.sale_item_batch_allocations is
   'Immutable sale-to-lot allocations with batch-specific cost, revenue and profit snapshots.';
 comment on function public.record_sale_with_batches(jsonb,text,uuid,text,text) is
-  'Atomically records a sale and deducts explicitly selected inventory batches; selected batch quantities must equal the converted inventory quantity.';
+  'Atomically records mixed tracked and untracked products. Batch-tracked products require explicit allocations; ordinary products keep weighted-average costing.';
