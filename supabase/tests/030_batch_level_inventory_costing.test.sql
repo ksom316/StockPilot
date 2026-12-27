@@ -145,11 +145,10 @@ select throws_ok(
     )',
     jsonb_build_array(jsonb_build_object(
       'product_id', '30000000-0000-0000-0000-000000002930',
-      'quantity', '3',
+      'quantity', '7',
       'unit_price', '30',
       'batch_allocations', jsonb_build_array(
-        jsonb_build_object('batch_id', current_setting('test.opening_batch'), 'quantity', '2'),
-        jsonb_build_object('batch_id', current_setting('test.purchase_batch'), 'quantity', '1')
+        jsonb_build_object('batch_id', current_setting('test.opening_batch'), 'quantity', '7')
       )
     ))::text
   ),
