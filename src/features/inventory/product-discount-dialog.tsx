@@ -11,7 +11,7 @@ export function ProductDiscountDialog({ product, currency, onClose, onSubmit }: 
   const [title,setTitle]=useState(product.discount?.title ?? "Special offer")
   const [discountType,setDiscountType]=useState<"percentage"|"fixed">(product.discount?.discountType ?? "percentage")
   const [discountValue,setDiscountValue]=useState(product.discount?.discountValue ?? "")
-  const [endsAt,setEndsAt]=useState(product.discount?.endsAt ? new Date(product.discount.endsAt).toISOString().slice(0,16) : "")
+  const [endsAt,setEndsAt]=useState(product.discount?.endsAt && new Date(product.discount.endsAt).getTime() > Date.now() ? new Date(product.discount.endsAt).toISOString().slice(0,16) : "")
   const [isActive,setIsActive]=useState(product.discount?.isActive ?? true)
   const [error,setError]=useState("")
   const [saving,setSaving]=useState(false)
