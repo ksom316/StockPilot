@@ -52,7 +52,7 @@ begin
   ), item_stats as (
     select count(item.id)::bigint as item_count,
       count(item.estimated_unit_cost_basis)::bigint as costed_count,
-      coalesce(sum(round(item.quantity * item.estimated_unit_cost_basis, 4))
+      coalesce(sum(round(item.inventory_quantity * item.estimated_unit_cost_basis, 4))
         filter (where item.estimated_unit_cost_basis is not null), 0)::numeric(19,4) as estimated_cost
     from selected_sales join public.sale_items as item on item.sale_id = selected_sales.id
   ), expense_stats as (
