@@ -515,6 +515,10 @@ begin
     set estimated_unit_cost_basis = case when v_all_costed then round(v_total_cost / nullif(v_expected, 0), 4) else null end,
         estimated_cost_source = case when v_all_costed then 'weighted_average'::public.product_cost_source else null end
     where id = v_sale_item.id;
+
+    -- Recalculate the product's displayed cost from the lots that remain after
+    -- this explicit allocation (the legacy sale trigger ran before allocations).
+    perform private.rebuild_product_weighted_average(v_product_id);
   end loop;
 
   return v_sale;
@@ -531,6 +535,114 @@ revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text
 grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
 
 revoke all on function private.apply_inventory_batch_movement() from public, anon, authenticated;
+
+-- For batch-tracked finished goods, the product-level cost is only a summary
+-- of the remaining lots. Sales must remove the cost of the selected lot(s),
+-- not the moving average of all lots. Raw materials keep the existing
+-- moving-weighted-average ledger unchanged.
+alter function private.rebuild_product_weighted_average(uuid)
+  rename to rebuild_product_weighted_average_legacy;
+
+create function private.rebuild_product_weighted_average(p_product_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_product public.products%rowtype;
+  v_quantity numeric(18,3);
+  v_value numeric(19,4);
+  v_unknown_count bigint;
+  v_previous_setting text := current_setting('basis.internal_cost_update', true);
+begin
+  select * into v_product
+  from public.products
+  where id = p_product_id
+  for update;
+
+  if not found then return; end if;
+
+  if not v_product.batch_tracked then
+    perform private.rebuild_product_weighted_average_legacy(p_product_id);
+    return;
+  end if;
+
+  -- Linked production expenses can still be edited before the first sale.
+  -- Refresh only unsold production lots; once a batch has supplied a sale,
+  -- the existing production-cost lock protects its historical cost.
+  update public.inventory_batches lot
+  set unit_cost = case
+        when costs.line_count > 0 and costs.line_count = costs.costed_count
+          then round((costs.material_cost + costs.expense_cost) / lot.initial_quantity, 4)
+        else null
+      end,
+      cost_known = (costs.line_count > 0 and costs.line_count = costs.costed_count)
+  from (
+    select batch.id,
+      count(material.id) as line_count,
+      count(material.total_cost_snapshot) as costed_count,
+      coalesce(sum(material.total_cost_snapshot), 0)::numeric(19,4) as material_cost,
+      coalesce((
+        select sum(expense.amount)
+        from public.expenses expense
+        where expense.production_batch_id = batch.id
+          and expense.business_id = batch.business_id
+          and not expense.voided
+      ), 0)::numeric(19,4) as expense_cost
+    from public.inventory_batches batch
+    left join public.production_batch_ingredients material
+      on material.batch_id = batch.source_reference
+     and material.business_id = batch.business_id
+    where batch.business_id = v_product.business_id
+      and batch.product_id = p_product_id
+      and batch.source_type = 'production'
+      and batch.source_reference is not null
+      and not exists (
+        select 1 from public.sale_item_batch_allocations allocation
+        where allocation.batch_id = batch.id
+      )
+    group by batch.id
+  ) costs
+  where lot.id = costs.id;
+
+  select coalesce(sum(lot.remaining_quantity), 0),
+    coalesce(sum(lot.remaining_quantity * lot.unit_cost)
+      filter (where lot.cost_known), 0)::numeric(19,4),
+    count(*) filter (where lot.remaining_quantity > 0 and not lot.cost_known)
+  into v_quantity, v_value, v_unknown_count
+  from public.inventory_batches lot
+  where lot.business_id = v_product.business_id
+    and lot.product_id = p_product_id;
+
+  if v_quantity <> v_product.current_quantity then
+    raise exception 'Batch stock does not match the product quantity for product %', p_product_id
+      using errcode = '23514';
+  end if;
+
+  perform set_config('basis.internal_cost_update', 'on', true);
+  if v_quantity > 0 and v_unknown_count = 0 then
+    update public.products
+    set cost_price = round(v_value / v_quantity, 4),
+        cost_source = 'weighted_average'
+    where id = p_product_id;
+  elsif v_quantity > 0 then
+    update public.products
+    set cost_source = 'unknown'
+    where id = p_product_id;
+  else
+    update public.products
+    set cost_source = 'unknown'
+    where id = p_product_id;
+  end if;
+  perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
+exception when others then
+  perform set_config('basis.internal_cost_update', coalesce(v_previous_setting, 'off'), true);
+  raise;
+end;
+$basis$;
+
+revoke all on function private.rebuild_product_weighted_average(uuid) from public, anon, authenticated;
 
 comment on table public.inventory_batches is
   'Remaining stock lots with independent, immutable unit-cost snapshots for batch-aware inventory.';
