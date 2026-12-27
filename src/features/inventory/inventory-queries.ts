@@ -9,13 +9,16 @@ import {
   fetchInventoryBatchCatalog,
   fetchInventoryMovements,
   fetchInventoryWriteOffs,
+  fetchInventoryGiveaways,
+  recordInventoryGiveaway,
+  saveProductDiscount,
   fetchProducts,
   recordStockMovement,
   recordInventoryWriteOff,
   updateCategory,
   updateProduct,
 } from "@/features/inventory/inventory-service"
-import type { CategoryInput, InventoryWriteOffInput, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { CategoryInput, InventoryWriteOffInput, InventoryGiveawayInput, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { analyticsKeys } from "@/features/analytics/analytics-queries"
 import { smartInventoryKeys } from "@/features/smart-inventory/smart-inventory-queries"
 
@@ -25,6 +28,13 @@ export const inventoryKeys = {
   movements: (businessId: string) => ["inventory", businessId, "movements"] as const,
   batches: (businessId: string, productId: string) => ["inventory", businessId, "batches", productId] as const,
   writeOffs: (businessId: string) => ["inventory", businessId, "write-offs"] as const,
+  giveaways: (businessId: string) => ["inventory", businessId, "giveaways"] as const,
+}
+
+export function useInventoryGiveaways() {
+  const { business } = useBusiness()
+  const businessId = business?.id ?? ""
+  return useQuery({ queryKey: inventoryKeys.giveaways(businessId), queryFn: () => fetchInventoryGiveaways(businessId), enabled: Boolean(businessId) })
 }
 
 export function useInventoryWriteOffs() {
@@ -114,6 +124,8 @@ export function useInventoryMutations() {
     updateProduct: useMutation({ mutationFn: ({ id, input }: { id: string; input: ProductInput }) => updateProduct(id, input), onSuccess: invalidateProducts }),
     createCategory: useMutation({ mutationFn: (input: CategoryInput) => createCategory(businessId, input), onSuccess: invalidateCategories }),
     updateCategory: useMutation({ mutationFn: ({ id, input }: { id: string; input: CategoryInput }) => updateCategory(id, input), onSuccess: invalidateCategoryName }),
+    saveDiscount: useMutation({ mutationFn: ({ productId, input }: { productId: string; input: Parameters<typeof saveProductDiscount>[1] }) => saveProductDiscount(productId, input), onSuccess: invalidateProducts }),
+    recordGiveaway: useMutation({ mutationFn: (input: InventoryGiveawayInput) => recordInventoryGiveaway(input), onSuccess: async () => Promise.all([invalidateProducts(), queryClient.invalidateQueries({ queryKey: inventoryKeys.movements(businessId) }), queryClient.invalidateQueries({ queryKey: inventoryKeys.giveaways(businessId) }), queryClient.invalidateQueries({ queryKey: ["finance", businessId] })]) }),
     recordWriteOff: useMutation({
       mutationFn: (input: InventoryWriteOffInput) => recordInventoryWriteOff(input),
       onSuccess: async () => Promise.all([
