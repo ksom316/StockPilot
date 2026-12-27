@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, InventoryWriteOffReason, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -104,7 +104,7 @@ export async function fetchInventoryMovements(businessId: string): Promise<Inven
       quantity: row.quantity_text,
       quantityBefore: row.quantity_before_text,
       quantityAfter: row.quantity_after_text,
-      reason: row.reason,
+      reason: row.reason as InventoryWriteOffReason,
       actorUserId: row.actor_user_id,
       sourceType: row.source_type,
       sourceReference: row.source_reference,
