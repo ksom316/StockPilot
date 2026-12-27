@@ -10,7 +10,7 @@ create table public.inventory_giveaways (
   reason text check (reason is null or length(btrim(reason)) between 1 and 1000),
   total_cost numeric(19,4),
   cost_known boolean not null,
-  expense_id uuid not null,
+  expense_id uuid,
   created_by uuid not null references public.profiles(id) on delete restrict,
   created_at timestamptz not null default now(),
   constraint inventory_giveaways_cost_check check (
@@ -217,19 +217,19 @@ begin
   select (statement_timestamp() at time zone timezone)::date into v_expense_date
   from public.businesses where id = v_product.business_id;
 
-  insert into public.expenses(
-    business_id,category_id,category_name,amount,expense_date,description,notes,created_by,updated_by
-  ) values (
-    v_product.business_id,v_category_id,v_category_name,
-    case when v_cost_known then v_cost else 0 end,
-    v_expense_date,
-    'Giveaway · ' || v_product.name,
-    nullif(concat_ws(' · ',nullif(btrim(p_recipient),''),nullif(btrim(p_reason),'')),''),
-    v_actor,v_actor
-  ) returning * into v_expense;
+  if v_cost_known and v_cost > 0 then
+    insert into public.expenses(
+      business_id,category_id,category_name,amount,expense_date,description,notes,created_by,updated_by
+    ) values (
+      v_product.business_id,v_category_id,v_category_name,v_cost,v_expense_date,
+      'Giveaway · ' || v_product.name,
+      nullif(concat_ws(' · ',nullif(btrim(p_recipient),''),nullif(btrim(p_reason),'')),''),
+      v_actor,v_actor
+    ) returning * into v_expense;
 
-  insert into public.expense_audit(business_id,expense_id,action,actor_user_id,after_data)
-  values(v_product.business_id,v_expense.id,'created',v_actor,to_jsonb(v_expense));
+    insert into public.expense_audit(business_id,expense_id,action,actor_user_id,after_data)
+    values(v_product.business_id,v_expense.id,'created',v_actor,to_jsonb(v_expense));
+  end if;
 
   insert into public.inventory_giveaways(
     business_id,product_id,movement_id,request_id,quantity,recipient,reason,total_cost,cost_known,expense_id,created_by
