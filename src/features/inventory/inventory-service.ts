@@ -136,12 +136,12 @@ export async function createProduct(businessId: string, input: ProductInput): Pr
 }
 
 export async function updateProduct(productId: string, input: ProductInput): Promise<void> {
-  const { error } = await requireClient().from("products").update({
+  const updates = {
     category_id: input.categoryId,
     name: input.name,
     sku: input.sku,
     description: input.description,
-    cost_price: input.costPrice,
+    ...(!input.batchTracked ? { cost_price: input.costPrice } : {}),
     selling_price: input.sellingPrice,
     base_unit: input.baseUnit,
     purchase_unit: input.purchaseUnit,
@@ -149,7 +149,8 @@ export async function updateProduct(productId: string, input: ProductInput): Pro
     low_stock_threshold: input.lowStockThreshold,
     is_active: input.isActive,
     batch_tracked: input.batchTracked ?? false,
-  }).eq("id", productId)
+  }
+  const { error } = await requireClient().from("products").update(updates).eq("id", productId)
 
   if (error) throw new InventoryDataError("We couldn't update this product.", error.code)
   await saveSellingUnits(productId, input.sellingUnits ?? [])
