@@ -173,6 +173,8 @@ begin
     return new;
   end if;
 
+  -- The weighted-average replay must not overwrite batch-specific valuation.
+  -- It still runs for ordinary inventory products.
   if new.quantity > 0 then
     v_unit_cost := null;
     v_cost_known := false;
