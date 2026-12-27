@@ -252,13 +252,22 @@ export function SalesCheckoutPage() {
         setFormError(`${line.name} no longer has enough available stock. Adjust the quantity and try again.`)
         return
       }
+      if (product.batchTracked) {
+        const required = Number(lineConversion) / 1000
+        const allocations = getFifoAllocations(line)
+        const allocated = allocations.reduce((sum, allocation) => sum + Number(allocation.quantity), 0)
+        if (batchCatalog.isLoading || !batchCatalog.data || Math.abs(allocated - required) > 0.0005) {
+          setFormError(`${line.name} needs batch quantities totalling ${required.toFixed(3)} ${product.baseUnit}. Choose a different batch or split the quantity.`)
+          return
+        }
+      }
     }
     setFormError("")
     setStatusMessage("")
     submissionLock.current = true
     try {
       const recorded = await recordSale.mutateAsync({
-        items: cart.map((line) => ({ product_id: line.productId, quantity: line.quantity, unit_price: line.unitPrice, ...(line.sellingUnit !== activeProducts.find((product) => product.id === line.productId)?.baseUnit ? { selling_unit: line.sellingUnit } : {}), ...(activeProducts.find((product) => product.id === line.productId)?.batchTracked ? { batch_allocations: line.batchAllocations } : {}) })),
+        items: cart.map((line) => ({ product_id: line.productId, quantity: line.quantity, unit_price: line.unitPrice, ...(line.sellingUnit !== activeProducts.find((product) => product.id === line.productId)?.baseUnit ? { selling_unit: line.sellingUnit } : {}), ...(activeProducts.find((product) => product.id === line.productId)?.batchTracked ? { batch_allocations: getFifoAllocations(line).map((allocation) => ({ batch_id: allocation.batchId, quantity: allocation.quantity })) } : {}) })),
         notes: notes.trim() || null,
         customerId: customersEnabled ? customerId || null : null,
         salesChannel,
