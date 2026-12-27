@@ -190,7 +190,15 @@ select
   case when product.cost_source::text <> 'unknown' and product.cost_price is not null then product.cost_price else null end,
   product.cost_source::text <> 'unknown' and product.cost_price is not null
 from public.products product
-where product.current_quantity > 0 and product.batch_tracked;
+where product.current_quantity > 0
+  and product.batch_tracked
+  and not exists (
+    select 1
+    from public.inventory_batches existing
+    where existing.business_id = product.business_id
+      and existing.product_id = product.id
+      and existing.source_type = 'opening'
+  );
 
 create or replace function private.apply_inventory_batch_movement()
 returns trigger
