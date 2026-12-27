@@ -275,3 +275,30 @@ grant execute on function public.record_inventory_giveaway(uuid,numeric,text,tex
 
 comment on table public.inventory_giveaways is
   'Promotional stock giveaways. The linked expense records known inventory cost as a promotional expense; unknown costs remain visibly uncosted.';
+
+
+-- Giveaway expenses are the accounting record for stock already removed.
+-- They cannot be edited or voided independently of the immutable giveaway.
+create function private.prevent_giveaway_expense_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+begin
+  if exists (
+    select 1 from public.inventory_giveaways giveaway
+    where giveaway.business_id = old.business_id and giveaway.expense_id = old.id
+  ) then
+    raise exception 'Giveaway expenses cannot be edited or voided independently'
+      using errcode = '23514';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$basis$;
+
+revoke all on function private.prevent_giveaway_expense_mutation() from public,anon,authenticated;
+create trigger expenses_protect_giveaway_cost
+before update or delete on public.expenses
+for each row execute function private.prevent_giveaway_expense_mutation();
