@@ -64,7 +64,7 @@ grant select on public.inventory_giveaways,public.inventory_giveaway_allocations
 
 create policy inventory_giveaways_select_member
 on public.inventory_giveaways for select to authenticated
-using ((select private.is_active_business_member(business_id)));
+using (coalesce((select private.active_business_role(business_id)::text), '') in ('owner','manager'));
 create policy inventory_giveaway_allocations_select_member
 on public.inventory_giveaway_allocations for select to authenticated
 using ((select private.is_active_business_member(business_id)));
