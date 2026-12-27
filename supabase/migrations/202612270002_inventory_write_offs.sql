@@ -127,7 +127,7 @@ begin
   end if;
 
   v_role := private.active_business_role(v_product.business_id);
-  if v_role not in ('owner','manager','employee') then
+  if coalesce(v_role::text,'') not in ('owner','manager','employee') then
     raise exception 'Inventory write-off access is required' using errcode = '42501';
   end if;
 
@@ -218,7 +218,7 @@ begin
 
   v_movement := public.record_inventory_movement(
     v_product.id,v_movement_type,p_quantity,
-    'Write-off · ' || v_reason_label || case when nullif(btrim(p_notes),'') is null then '' else ': ' || btrim(p_notes) end,
+    'Write-off · ' || v_reason_label,
     'manual',null
   );
 
