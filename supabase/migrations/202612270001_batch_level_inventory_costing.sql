@@ -509,17 +509,22 @@ security definer
 set search_path = ''
 as $basis$
 begin
-  if p_items is null or jsonb_typeof(p_items) <> 'array' then
-    return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
+  -- Keep the legacy RPC available for ordinary inventory, but force every
+  -- batch-tracked product through the explicit allocation RPC.
+  if p_items is not null and jsonb_typeof(p_items) = 'array' and exists (
+    select 1
+    from jsonb_array_elements(p_items) as item
+    join public.products as product
+      on product.id::text = item ->> 'product_id'
+    where product.batch_tracked
+  ) then
+    raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
+      using errcode = '22023';
   end if;
 
-  if exists (
-    select 1
-    from jsonb_array_elements(p_items) item
-    join public.products product
-      on product.id = case
-        when coalesce(item ->> 'product_id', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-  return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
+  return public.record_sale_legacy(
+    p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method
+  );
 end;
 $basis$;
 
