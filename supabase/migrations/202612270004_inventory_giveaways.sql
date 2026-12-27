@@ -125,7 +125,7 @@ begin
 
   select * into v_product from public.products where id = p_product_id for update;
   if not found then raise exception 'Product was not found' using errcode = '42501'; end if;
-  if private.active_business_role(v_product.business_id) not in ('owner','manager') then
+  if coalesce(private.active_business_role(v_product.business_id)::text,'') not in ('owner','manager') then
     raise exception 'Only owners and managers can record giveaways' using errcode = '42501';
   end if;
 
