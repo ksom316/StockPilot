@@ -147,6 +147,44 @@ export function SalesCheckoutPage() {
     if (option) setUnitPrice(option.sellingPrice)
   }
 
+  const addProductQuick = (product: Product) => {
+    const existing = cart.find((line) => line.productId === product.id)
+    const nextQuantity = existing ? String(Number(existing.quantity) + 1) : "1"
+    const parsed = parseQuantity(nextQuantity)
+    const converted = convertedInventoryQuantity(nextQuantity, "1")
+    if (!parsed || converted === null || converted > parseDatabaseQuantity(product.currentQuantity).scaled) {
+      setFormError(`There isn't enough stock to add another ${product.baseUnit} of ${product.name}.`)
+      return
+    }
+    const line: CartLine = {
+      productId: product.id,
+      name: product.name,
+      sku: product.sku,
+      quantity: nextQuantity,
+      unitPrice: existing?.unitPrice ?? product.sellingPrice,
+      sellingUnit: product.baseUnit,
+      sellingConversionQuantity: "1",
+      batchAllocations: existing ? null : null,
+    }
+    const nextCart = existing
+      ? cart.map((item) => item.productId === product.id ? line : item)
+      : [...cart, line]
+    if (calculateSaleTotal(nextCart) === null) {
+      setFormError("Adding this item would exceed the maximum supported sale total.")
+      return
+    }
+    setCart(nextCart)
+    setSelectedProductId("")
+    setSearch("")
+    setQuantity("1")
+    setUnitPrice("")
+    setSellingUnit("")
+    setErrors({})
+    setFormError("")
+    setStatusMessage(existing ? `Added one more ${product.name}.` : `${product.name} added to the sale.`)
+    setSuccess(null)
+  }
+
   const addItem = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (recordSale.isPending) return
@@ -295,7 +333,7 @@ export function SalesCheckoutPage() {
   return (
     <section className="space-y-7">
       <SalesSectionNav />
-      <PageHeader description="Choose products, review the transaction prices, and record the sale. Stock updates when the sale is saved." eyebrow="Sales" title="New sale" />
+      <PageHeader description="Search for a product and tap it to add one unit. Review the cart, adjust quantities if needed, then record the sale." eyebrow="Sales" title="New sale" />
 
       {success && <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-primary/25 bg-primary/5 p-4" role="status"><div><p className="font-semibold">Sale recorded</p><p className="mt-1 text-sm">Reference: <span className="font-medium">{success.sale_reference}</span></p></div><div className="flex flex-wrap gap-2"><Button asChild size="sm" variant="outline"><Link to={`/sales/${success.id}`}>View sale</Link></Button><Button onClick={() => setSuccess(null)} size="sm">New sale</Button></div></div>}
       {formError && <p aria-live="assertive" className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{formError}</p>}
@@ -313,8 +351,9 @@ export function SalesCheckoutPage() {
           <section aria-labelledby="select-products-heading" className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><PackagePlus aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold" id="select-products-heading">Add products</h2><p className="text-sm text-muted-foreground">Search by name or SKU.</p></div></div>
             <form className="mt-5 space-y-4" noValidate onSubmit={addItem}>
-              <label className="block space-y-1.5"><span className="text-sm font-medium">Search products</span><input autoComplete="off" className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => setSearch(event.target.value)} placeholder="Product name or SKU" type="search" value={search} /></label>
-              <label className="block space-y-1.5"><span className="text-sm font-medium">Product</span><select aria-describedby={errors.product ? "sale-product-error" : undefined} aria-invalid={Boolean(errors.product)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => selectProduct(event.target.value)} value={selectedProductId}><option value="">Choose a product</option>{matchingProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · SKU {product.sku} · {formatQuantity(product.currentQuantity)} {product.baseUnit} available</option>)}</select>{errors.product && <p className="text-sm text-destructive" id="sale-product-error">{errors.product}</p>}{matchingProducts.length === 0 && <p className="text-sm text-muted-foreground">No active products match that search.</p>}</label>
+              <label className="block space-y-1.5"><span className="text-sm font-medium">Find a product</span><input autoComplete="off" className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => setSearch(event.target.value)} placeholder="Search by product name or SKU" type="search" value={search} /></label>
+              {search.trim() && <div aria-label="Product search results" className="max-h-64 overflow-y-auto rounded-lg border border-border divide-y divide-border">{matchingProducts.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No active products match that search.</p> : matchingProducts.map((product) => <button className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary" key={product.id} onClick={() => addProductQuick(product)} type="button"><span className="min-w-0"><span className="block truncate text-sm font-medium">{product.name}</span><span className="block text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku} · ` : ""}{formatQuantity(product.currentQuantity)} {product.baseUnit} available</span></span><span className="shrink-0 text-sm font-medium">{formatSaleMoney(product.sellingPrice, business?.currency ?? "USD")} <Plus aria-hidden="true" className="inline size-4" /></span></button>)}</div>}
+              {!search.trim() && <p className="text-xs text-muted-foreground">Type a name or SKU, then tap a result to add one unit. Tap an item in the sale to change its quantity or price.</p>}
               {selectedProduct && <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-words font-medium">{selectedProduct.name}</span><span className="text-muted-foreground">SKU {selectedProduct.sku}</span></div><p className="mt-1 text-muted-foreground">Available stock: <span className="font-medium text-foreground">{formatQuantity(selectedProduct.currentQuantity)} {selectedProduct.baseUnit}</span></p></div>}
               <div className="grid gap-4 sm:grid-cols-2">
                 {selectedProduct && <label className="block space-y-1.5"><span className="text-sm font-medium">Selling unit</span><select aria-label="Selling unit" className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" onChange={(event) => selectSellingUnit(event.target.value)} value={sellingUnit}>{sellingOptions(selectedProduct).map((option) => <option key={option.unit} value={option.unit}>{option.unit} · {formatSaleMoney(option.sellingPrice, business?.currency ?? "USD")}</option>)}</select>{sellingUnit !== selectedProduct.baseUnit && <span className="block text-xs text-muted-foreground">1 {sellingUnit} = {sellingOptions(selectedProduct).find((option) => option.unit === sellingUnit)?.conversionQuantity} {selectedProduct.baseUnit}</span>}</label>}
@@ -336,7 +375,7 @@ export function SalesCheckoutPage() {
                 const allocations = visibleAllocations.filter((allocation) => allocation.batchId !== batch.batchId)
                 if (event.target.value) allocations.push({ batchId: batch.batchId, quantity: event.target.value })
                 return { ...item, batchAllocations: allocations }
-              }))} placeholder="0" step="0.001" type="number" value={visibleAllocations.find((allocation) => allocation.batchId === batch.batchId)?.quantity ?? ""} /></label>)}<p className="mt-2 text-xs text-muted-foreground">Allocated {visibleAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0).toFixed(3)} / {(Number(line.quantity) * Number(line.sellingConversionQuantity)).toFixed(3)} {liveProduct.baseUnit}. Quantities must match.</p></div>}</div><div className="flex shrink-0 gap-2"><Button aria-label={`Remove ${line.name}`} onClick={() => removeLine(line.productId)} size="sm" variant="outline"><Trash2 aria-hidden="true" className="size-4" /><span className="sr-only">Remove</span></Button></div></div></li>
+              }))} placeholder="0" step="0.001" type="number" value={visibleAllocations.find((allocation) => allocation.batchId === batch.batchId)?.quantity ?? ""} /></label>)}<p className={`mt-2 text-xs ${Math.abs(visibleAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0) - Number(line.quantity) * Number(line.sellingConversionQuantity)) > 0.0005 ? "text-destructive font-medium" : "text-muted-foreground"}`}>Allocated {visibleAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0).toFixed(3)} / {(Number(line.quantity) * Number(line.sellingConversionQuantity)).toFixed(3)} {liveProduct.baseUnit}. {Math.abs(visibleAllocations.reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0) - Number(line.quantity) * Number(line.sellingConversionQuantity)) > 0.0005 ? "Adjust batch quantities to match the sale quantity." : "Batch quantities match."}</p></div>}</div><div className="flex shrink-0 gap-2"><Button aria-label={`Remove ${line.name}`} onClick={() => removeLine(line.productId)} size="sm" variant="outline"><Trash2 aria-hidden="true" className="size-4" /><span className="sr-only">Remove</span></Button></div></div></li>
             })}</ul>}
             <label className="mt-4 block space-y-1.5"><span className="text-sm font-medium">Sale note <span className="font-normal text-muted-foreground">(optional)</span></span><textarea className="min-h-20 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" maxLength={2000} onChange={(event) => setNotes(event.target.value)} placeholder="Add a note for this sale" value={notes} /></label>
             <dl className="mt-5 border-t border-border pt-4"><div className="flex items-center justify-between"><dt className="text-sm text-muted-foreground">Subtotal</dt><dd className="text-lg font-semibold tabular-nums">{total === null ? "—" : formatSaleMoney(total, business?.currency ?? "USD")}</dd></div><div className="mt-1 flex items-center justify-between text-xs text-muted-foreground"><dt>Total</dt><dd>{total === null ? "—" : formatSaleMoney(total, business?.currency ?? "USD")}</dd></div></dl>
