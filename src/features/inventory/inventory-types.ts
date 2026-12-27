@@ -94,3 +94,20 @@ export interface InventoryMovement {
   sourceReference: string | null
   createdAt: string
 }
+
+
+export type InventoryWriteOffReason = "expired" | "spoiled" | "damaged" | "lost" | "other"
+
+export interface InventoryWriteOffAllocationInput {
+  batchId: string
+  quantity: string
+}
+
+export interface InventoryWriteOffInput {
+  productId: string
+  quantity: string
+  reason: InventoryWriteOffReason
+  notes: string | null
+  batchAllocations: InventoryWriteOffAllocationInput[]
+  requestId: string
+}
