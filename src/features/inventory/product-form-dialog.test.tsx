@@ -79,6 +79,30 @@ describe("ProductFormDialog", () => {
     expect(within(dialog).getAllByText(/one carton contains 10 kg/i).length).toBeGreaterThan(0)
   })
 
+  it("allows purchased finished goods to opt into batch tracking", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<ProductFormDialog categories={[]} currency="GHS" onClose={vi.fn()} onSubmit={onSubmit} />)
+    const dialog = screen.getByRole("dialog")
+    await user.type(within(dialog).getByLabelText(/product name/i), "Packaged Kenkey")
+    await user.click(within(dialog).getByLabelText(/track stock by batch/i))
+    await user.click(within(dialog).getByRole("button", { name: /add product/i }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ batchTracked: true }))
+  })
+
+  it("does not allow a tracked product's average cost to be edited manually", () => {
+    const product = {
+      id: "p-batch", businessId: "b1", categoryId: null, categoryName: null,
+      name: "Finished goods", sku: null, description: null, costPrice: "12.5",
+      sellingPrice: "30", baseUnit: "piece", purchaseUnit: "piece",
+      purchaseConversionQuantity: "1", currentQuantity: "8", lowStockThreshold: "1",
+      isActive: true, batchTracked: true,
+    } satisfies Product
+    render(<ProductFormDialog categories={[]} currency="GHS" onClose={vi.fn()} onSubmit={vi.fn()} product={product} />)
+    expect(screen.getByLabelText(/cost per piece/i)).toBeDisabled()
+    expect(screen.getByText(/costed by its individual stock batches/i)).toBeInTheDocument()
+  })
+
   it("keeps current quantity read-only while editing", () => {
     const product = { id: "p1", businessId: "b1", categoryId: null, categoryName: null, name: "Cable", sku: "C1", description: null, costPrice: "1", sellingPrice: "2", baseUnit: "piece", purchaseUnit: "carton", purchaseConversionQuantity: "12", currentQuantity: "7.500", lowStockThreshold: "2", isActive: true } satisfies Product
     render(<ProductFormDialog categories={[]} currency="USD" onClose={vi.fn()} onSubmit={vi.fn()} product={product} />)
