@@ -148,6 +148,7 @@ export async function updateProduct(productId: string, input: ProductInput): Pro
     purchase_conversion_quantity: input.purchaseConversionQuantity,
     low_stock_threshold: input.lowStockThreshold,
     is_active: input.isActive,
+    batch_tracked: input.batchTracked ?? false,
   }).eq("id", productId)
 
   if (error) throw new InventoryDataError("We couldn't update this product.", error.code)
