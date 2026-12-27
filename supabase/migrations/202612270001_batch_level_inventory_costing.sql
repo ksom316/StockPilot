@@ -67,6 +67,15 @@ alter table public.sale_item_batch_allocations
     foreign key (business_id, sale_id, sale_item_id)
     references public.sale_items (business_id, sale_id, id) on delete restrict;
 
+create unique index sale_items_business_sale_item_unique_idx
+  on public.sale_items (business_id, sale_id, id);
+
+alter table public.sale_item_batch_allocations
+  drop constraint sale_item_batch_allocations_sale_item_id_fkey,
+  add constraint sale_batch_allocation_sale_item_fk
+    foreign key (business_id, sale_id, sale_item_id)
+    references public.sale_items (business_id, sale_id, id) on delete restrict;
+
 create index sale_item_batch_allocations_sale_idx
   on public.sale_item_batch_allocations (sale_id, sale_item_id);
 create index sale_item_batch_allocations_batch_idx
