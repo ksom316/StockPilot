@@ -194,44 +194,22 @@ begin
   v_movement_type := case when p_reason = 'lost' then 'lost'::public.inventory_movement_type
     else 'damaged'::public.inventory_movement_type end;
 
-  insert into public.inventory_write_offs (
-    business_id,product_id,movement_id,request_id,quantity,reason,notes,total_cost,cost_known,created_by
-  ) values (
-    v_product.business_id,v_product.id,
-    '00000000-0000-0000-0000-000000000000'::uuid,
-    p_request_id,p_quantity,p_reason,nullif(btrim(p_notes),'')
-    case when v_cost_known then v_cost else null end,v_cost_known,v_actor
-  ) returning * into v_write_off;
-
   if v_product.batch_tracked then
+    -- Deduct the explicitly selected lots before the movement trigger replays
+    -- batch valuation; the private context prevents automatic FIFO allocation.
     for v_allocation in select value from jsonb_array_elements(p_batch_allocations)
     loop
       select * into v_batch from public.inventory_batches
-      where id = (v_allocation ->> 'batch_id')::uuid and business_id = v_product.business_id
-        and product_id = v_product.id for update;
-      insert into public.inventory_write_off_allocations (
-        business_id,write_off_id,product_id,batch_id,quantity,unit_cost_snapshot,total_cost_snapshot,cost_known
-      ) values (
-        v_product.business_id,v_write_off.id,v_product.id,v_batch.id,
-        (v_allocation ->> 'quantity')::numeric,
-        case when v_batch.cost_known then v_batch.unit_cost else null end,
-        case when v_batch.cost_known then round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric,4) else null end,
-        v_batch.cost_known
-      );
-      update public.inventory_batches set remaining_quantity =
-        remaining_quantity - (v_allocation ->> 'quantity')::numeric where id = v_batch.id;
+      where id = (v_allocation ->> 'batch_id')::uuid
+        and business_id = v_product.business_id and product_id = v_product.id
+      for update;
+      update public.inventory_batches
+      set remaining_quantity = remaining_quantity - (v_allocation ->> 'quantity')::numeric
+      where id = v_batch.id;
     end loop;
     insert into private.batch_allocation_context(backend_pid,transaction_id)
     values (pg_catalog.pg_backend_pid(),pg_catalog.txid_current())
     on conflict do nothing;
-  else
-    insert into public.inventory_write_off_allocations (
-      business_id,write_off_id,product_id,batch_id,quantity,unit_cost_snapshot,total_cost_snapshot,cost_known
-    ) values (
-      v_product.business_id,v_write_off.id,v_product.id,null,p_quantity,
-      case when v_cost_known then v_unit_cost else null end,
-      case when v_cost_known then v_cost else null end,v_cost_known
-    );
   end if;
 
   v_movement := public.record_inventory_movement(
@@ -246,8 +224,40 @@ begin
     perform private.rebuild_product_weighted_average(v_product.id);
   end if;
 
-  update public.inventory_write_offs set movement_id = v_movement.id where id = v_write_off.id
-  returning * into v_write_off;
+  insert into public.inventory_write_offs (
+    business_id,product_id,movement_id,request_id,quantity,reason,notes,total_cost,cost_known,created_by
+  ) values (
+    v_product.business_id,v_product.id,v_movement.id,
+    p_request_id,p_quantity,p_reason,nullif(btrim(p_notes),''),
+    case when v_cost_known then v_cost else null end,v_cost_known,v_actor
+  ) returning * into v_write_off;
+
+  if v_product.batch_tracked then
+    for v_allocation in select value from jsonb_array_elements(p_batch_allocations)
+    loop
+      select * into v_batch from public.inventory_batches
+      where id = (v_allocation ->> 'batch_id')::uuid
+        and business_id = v_product.business_id and product_id = v_product.id;
+      insert into public.inventory_write_off_allocations (
+        business_id,write_off_id,product_id,batch_id,quantity,unit_cost_snapshot,total_cost_snapshot,cost_known
+      ) values (
+        v_product.business_id,v_write_off.id,v_product.id,v_batch.id,
+        (v_allocation ->> 'quantity')::numeric,
+        case when v_batch.cost_known then v_batch.unit_cost else null end,
+        case when v_batch.cost_known then round(v_batch.unit_cost * (v_allocation ->> 'quantity')::numeric,4) else null end,
+        v_batch.cost_known
+      );
+    end loop;
+  else
+    insert into public.inventory_write_off_allocations (
+      business_id,write_off_id,product_id,batch_id,quantity,unit_cost_snapshot,total_cost_snapshot,cost_known
+    ) values (
+      v_product.business_id,v_write_off.id,v_product.id,null,p_quantity,
+      case when v_cost_known then v_unit_cost else null end,
+      case when v_cost_known then v_cost else null end,v_cost_known
+    );
+  end if;
+
   return v_write_off;
 end;
 $basis$;
