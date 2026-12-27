@@ -77,6 +77,12 @@ export async function fetchInventoryBatches(businessId: string, productId: strin
   }))
 }
 
+
+export async function fetchInventoryBatchCatalog(businessId: string, productIds: string[]): Promise<Record<string, InventoryBatch[]>> {
+  const entries = await Promise.all(productIds.map(async (productId) => [productId, await fetchInventoryBatches(businessId, productId)] as const))
+  return Object.fromEntries(entries)
+}
+
 export async function fetchInventoryMovements(businessId: string): Promise<InventoryMovement[]> {
   const { data, error } = await requireClient()
     .from("inventory_movements")
