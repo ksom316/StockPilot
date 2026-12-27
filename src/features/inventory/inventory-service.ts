@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, InventoryBatch, InventoryMovement, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, InventoryWriteOffReason, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -104,7 +104,7 @@ export async function fetchInventoryMovements(businessId: string): Promise<Inven
       quantity: row.quantity_text,
       quantityBefore: row.quantity_before_text,
       quantityAfter: row.quantity_after_text,
-      reason: row.reason,
+      reason: row.reason as InventoryWriteOffReason,
       actorUserId: row.actor_user_id,
       sourceType: row.source_type,
       sourceReference: row.source_reference,
@@ -198,4 +198,56 @@ export async function recordStockMovement(input: StockMovementInput): Promise<vo
     throw new InventoryDataError("This stock operation is no longer permitted. Refresh your session and try again.", error.code)
   }
   throw new InventoryDataError("We couldn't record this stock operation. Please try again.", error.code)
+}
+
+
+export async function recordInventoryWriteOff(input: InventoryWriteOffInput): Promise<void> {
+  const { error } = await requireClient().rpc("record_inventory_write_off", {
+    p_product_id: input.productId,
+    p_quantity: input.quantity,
+    p_reason: input.reason,
+    p_notes: input.notes,
+    p_batch_allocations: input.batchAllocations.map((allocation) => ({
+      batch_id: allocation.batchId,
+      quantity: allocation.quantity,
+    })),
+    p_request_id: input.requestId,
+  })
+
+  if (!error) return
+  if (error.code === "23514") {
+    throw new InventoryDataError("Stock changed or a selected batch no longer has enough quantity. Refresh and try again.", "INSUFFICIENT_STOCK")
+  }
+  if (error.code === "42501") {
+    throw new InventoryDataError("You don't have permission to record this write-off.", error.code)
+  }
+  if (error.code === "22023") {
+    throw new InventoryDataError(error.message || "Check the write-off details.", error.code)
+  }
+  throw new InventoryDataError("We couldn't record this write-off. Please try again.", error.code)
+}
+
+export async function fetchInventoryWriteOffs(businessId: string): Promise<InventoryWriteOff[]> {
+  const { data, error } = await requireClient()
+    .from("inventory_write_offs")
+    .select("id, product_id, quantity_text:quantity::text, reason, notes, total_cost_text:total_cost::text, cost_known, created_at, products(name, base_unit)")
+    .eq("business_id", businessId)
+    .order("created_at", { ascending: false })
+
+  if (error) throw new InventoryDataError("We couldn't load write-off history.", error.code)
+  return (data ?? []).map((row) => {
+    const product = row.products as unknown as { name: string; base_unit: string } | null
+    return {
+      id: row.id,
+      productId: row.product_id,
+      productName: product?.name ?? "Unknown product",
+      quantity: row.quantity_text,
+      baseUnit: product?.base_unit ?? "unit",
+      reason: row.reason,
+      notes: row.notes,
+      totalCost: row.total_cost_text,
+      costKnown: row.cost_known,
+      createdAt: row.created_at,
+    }
+  })
 }

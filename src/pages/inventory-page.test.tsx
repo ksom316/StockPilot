@@ -4,11 +4,12 @@ import { MemoryRouter } from "react-router-dom"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
-const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi.fn() }))
+const inventoryMocks = vi.hoisted(() => ({ useCatalog: vi.fn(), useMutations: vi.fn(), useWriteOffs: vi.fn() }))
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
   useInventoryCatalog: inventoryMocks.useCatalog,
   useInventoryMutations: inventoryMocks.useMutations,
+  useInventoryWriteOffs: inventoryMocks.useWriteOffs,
   useInventoryBatches: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useInventoryBatchCatalog: () => ({ data: {}, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
@@ -43,10 +44,11 @@ function renderInventory(role: "owner" | "manager" | "employee" | "cashier" = "o
 describe("InventoryPage", () => {
   beforeEach(() => {
     inventoryMocks.useCatalog.mockReturnValue({ business: testBusiness, categories: queryResult(categories), products: queryResult(products) })
+    inventoryMocks.useWriteOffs.mockReturnValue(queryResult([]))
     inventoryMocks.useMutations.mockReturnValue({
       createProduct: { mutateAsync: vi.fn() }, updateProduct: { mutateAsync: vi.fn() },
       createCategory: { mutateAsync: vi.fn() }, updateCategory: { mutateAsync: vi.fn() },
-      recordMovement: { mutateAsync: vi.fn() },
+      recordMovement: { mutateAsync: vi.fn() }, recordWriteOff: { mutateAsync: vi.fn() },
     })
   })
 
@@ -106,6 +108,14 @@ describe("InventoryPage", () => {
     expect(screen.getByRole("dialog", { name: /manage stock/i })).toBeInTheDocument()
   })
 
+
+  it.each(["owner", "manager", "employee"] as const)("allows %s to open stock write-offs", async (role) => {
+    const user = userEvent.setup()
+    renderInventory(role)
+    await user.click(screen.getAllByRole("button", { name: /write off stock for barcode scanner/i })[0])
+    expect(screen.getByRole("dialog", { name: /write off stock/i })).toBeInTheDocument()
+  })
+
   it("keeps cashier catalog access read-only", () => {
     renderInventory("cashier")
     expect(screen.getAllByText("Barcode Scanner").length).toBeGreaterThan(0)
@@ -113,5 +123,6 @@ describe("InventoryPage", () => {
     expect(screen.queryByRole("button", { name: /categories/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /edit barcode scanner/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /manage stock/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /write off stock/i })).not.toBeInTheDocument()
   })
 })
