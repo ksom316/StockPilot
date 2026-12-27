@@ -6,7 +6,7 @@ const saleSelect = "id,business_id,sale_reference,customer_name_snapshot,sales_c
 export async function recordSale(input: RecordSaleInput): Promise<RecordedSale> {
   if (!supabase) throw new SalesDataError("Sales is not configured. Refresh and try again.")
 
-  const { data, error } = await supabase.rpc("record_sale", {
+  const { data, error } = await supabase.rpc("record_sale_with_batches", {
     p_items: input.items,
     p_notes: input.notes,
     p_customer_id: input.customerId ?? null,
