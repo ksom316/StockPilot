@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase RPC rows are runtime-validated while mapping until generated DB types cover these nested results. */
 import { supabase } from "@/lib/supabase"
 import { parseExpenseAmount } from "@/features/finance/finance-money"
 import { FinanceDataError, type Expense, type ExpenseAuditEvent, type ExpenseCategory, type ExpenseInput, type FinancialSummary, type ProductionBatchOption } from "@/features/finance/finance-types"
