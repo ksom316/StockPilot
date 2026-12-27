@@ -26,7 +26,7 @@ function standardRecipeFactor(baseUnit:string,recipeUnit:string):string|null{
 }
 import {PageHeader} from "@/components/layout/page-header"
 import {Button} from "@/components/ui/button"
-import {EmptyState,ErrorState,LoadingState} from "@/components/ui/state"
+import {ErrorState,LoadingState} from "@/components/ui/state"
 import {useBusiness} from "@/features/business/business-context"
 import {useInventoryMutations, useInventoryProducts} from "@/features/inventory/inventory-queries"
 import type { ProductInput } from "@/features/inventory/inventory-types"
