@@ -26,7 +26,7 @@ export async function fetchCategories(businessId: string): Promise<Category[]> {
 export async function fetchProducts(businessId: string): Promise<Product[]> {
   const { data, error } = await requireClient()
     .from("products")
-    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, categories(name), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
+    .select("id, business_id, category_id, name, sku, description, cost_price_text:cost_price::text, selling_price_text:selling_price::text, base_unit, purchase_unit, purchase_conversion_quantity_text:purchase_conversion_quantity::text, current_quantity_text:current_quantity::text, low_stock_threshold_text:low_stock_threshold::text, is_active, batch_tracked, categories(name), product_selling_units(id, unit, conversion_quantity_text:conversion_quantity::text, selling_price_text:selling_price::text)")
     .eq("business_id", businessId)
     .order("name")
 
@@ -49,6 +49,7 @@ export async function fetchProducts(businessId: string): Promise<Product[]> {
       currentQuantity: row.current_quantity_text,
       lowStockThreshold: row.low_stock_threshold_text,
       isActive: row.is_active,
+      batchTracked: Boolean(row.batch_tracked),
       sellingUnits: (row.product_selling_units ?? []).map((unit) => ({ id: unit.id, unit: unit.unit, conversionQuantity: unit.conversion_quantity_text, sellingPrice: unit.selling_price_text })),
     }
   })
@@ -120,6 +121,7 @@ export async function createProduct(businessId: string, input: ProductInput): Pr
     purchase_conversion_quantity: input.purchaseConversionQuantity,
     low_stock_threshold: input.lowStockThreshold,
     is_active: input.isActive,
+    batch_tracked: input.batchTracked,
   }).select("id").single()
 
   if (error) throw new InventoryDataError("We couldn't create this product.", error.code)
