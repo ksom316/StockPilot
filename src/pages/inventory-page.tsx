@@ -151,19 +151,19 @@ export function InventoryPage() {
   )
 }
 
-function BatchSummary({ product }: { product: Product }) {
+function BatchSummary({ product, currency }: { product: Product; currency: string }) {
   const batches = useInventoryBatches(product.batchTracked ? product.id : "")
   if (!product.batchTracked) return null
   return <div className="mt-2 rounded-md border border-border bg-muted/20 p-2 text-xs">
     <p className="font-medium">Stock batches</p>
-    {batches.isLoading ? <p className="mt-1 text-muted-foreground">Loading batches…</p> : batches.isError ? <p className="mt-1 text-destructive">Batch details unavailable.</p> : batches.data?.length ? <ul className="mt-1 space-y-1">{batches.data.map((batch) => <li className="flex flex-wrap justify-between gap-2" key={batch.batchId}><span>{batch.label}</span><span className="tabular-nums">{formatQuantity(batch.remainingQuantity)} {product.baseUnit}{batch.costKnown && batch.unitCost !== null ? ` · ${formatMoney(batch.unitCost, "GHS")} / unit` : " · Cost unknown"}</span></li>)}</ul> : <p className="mt-1 text-muted-foreground">No available batches.</p>}
+    {batches.isLoading ? <p className="mt-1 text-muted-foreground">Loading batches…</p> : batches.isError ? <p className="mt-1 text-destructive">Batch details unavailable.</p> : batches.data?.length ? <ul className="mt-1 space-y-1">{batches.data.map((batch) => <li className="flex flex-wrap justify-between gap-2" key={batch.batchId}><span>{batch.label}</span><span className="tabular-nums">{formatQuantity(batch.remainingQuantity)} {product.baseUnit}{batch.costKnown && batch.unitCost !== null ? ` · ${formatMoney(batch.unitCost, currency)} / unit` : " · Cost unknown"}</span></li>)}</ul> : <p className="mt-1 text-muted-foreground">No available batches.</p>}
   </div>
 }
 
 function ProductRow({ product, currency, canManage, onEdit, onStock, onManageSuppliers }: { product: Product; currency: string; canManage: boolean; onEdit: () => void; onStock: () => void; onManageSuppliers: () => void }) {
   const stockState = getStockState(product.currentQuantity, product.lowStockThreshold)
   return <TableRow className={!product.isActive ? "opacity-60" : "hover:bg-muted/30"}>
-    <Td><p className="font-medium">{product.name}</p><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"}{!product.isActive && " · Inactive"}</p><BatchSummary product={product} /></Td>
+    <Td><p className="font-medium">{product.name}</p><p className="mt-1 text-xs text-muted-foreground">{product.sku ? `SKU ${product.sku}` : "No SKU"}{!product.isActive && " · Inactive"}</p><BatchSummary currency={currency} product={product} /></Td>
     <Td className="text-muted-foreground">{product.categoryName ?? "Uncategorized"}</Td>
     <Td align="right">{formatMoney(product.sellingPrice, currency)}</Td>
     <Td align="right" className="font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</Td>
