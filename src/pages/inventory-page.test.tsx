@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import userEvent from "@testing-library/user-event"
@@ -29,10 +30,13 @@ function queryResult<T>(data: T) {
 }
 
 function renderInventory(role: "owner" | "manager" | "employee" | "cashier" = "owner", path = "/inventory") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[path]}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: { ...testMembership, role }, role, onboardingRequired: false })}>
-      <InventoryPage />
-    </TestBusinessProvider></MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: { ...testMembership, role }, role, onboardingRequired: false })}>
+        <InventoryPage />
+      </TestBusinessProvider></MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
