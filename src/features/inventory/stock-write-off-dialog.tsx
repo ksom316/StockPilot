@@ -40,9 +40,6 @@ export function StockWriteOffDialog({ product, currency, onClose, onSubmit }: Pr
   const batchTotal = selected.reduce((sum, item) => sum + item.scaled, 0n)
   const parsedQuantity = parseQuantity(quantity)
   const finalQuantity = product.batchTracked ? batchTotal : parsedQuantity?.scaled ?? 0n
-  const finalQuantityText = product.batchTracked
-    ? selected.reduce((sum, item) => sum + Number(item.quantity), 0).toString()
-    : parsedQuantity?.value ?? ""
   const exceedsStock = finalQuantity > (parseQuantity(product.currentQuantity)?.scaled ?? 0n)
   const availableByBatch = new Map((batches.data ?? []).map((batch) => [batch.batchId, parseQuantity(batch.remainingQuantity)?.scaled ?? 0n]))
   const invalidBatchInput = product.batchTracked && Object.entries(batchQuantities).some(([batchId, value]) => {
@@ -95,7 +92,7 @@ export function StockWriteOffDialog({ product, currency, onClose, onSubmit }: Pr
             <div><h3 className="text-sm font-medium">Choose the batch or batches</h3><p className="mt-1 text-xs text-muted-foreground">Enter how much to discard from each batch. You can select more than one.</p></div>
             {batches.isLoading && <p className="text-sm text-muted-foreground">Loading available batches…</p>}
             {batches.isError && <p className="text-sm text-destructive">Batch details could not be loaded. Close and try again.</p>}
-            {!batches.isLoading && !batches.isError && (batches.data ?? []).filter((batch) => Number(batch.remainingQuantity) > 0).map((batch) => (
+            {!batches.isLoading && !batches.isError && (batches.data ?? []).filter((batch) => (parseQuantity(batch.remainingQuantity)?.scaled ?? 0n) > 0n).map((batch) => (
               <div className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_9rem] sm:items-center" key={batch.batchId}>
                 <div><p className="text-sm font-medium">{batch.label}</p><p className="text-xs text-muted-foreground">{formatQuantity(batch.remainingQuantity)} {product.baseUnit} available{batch.costKnown && batch.unitCost !== null ? ` · ${formatMoney(batch.unitCost, currency)} / ${product.baseUnit}` : " · Cost unknown"}</p></div>
                 <label className="space-y-1"><span className="text-xs text-muted-foreground">Quantity to discard</span><input aria-label={`Quantity from ${batch.label}`} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" disabled={submitting} inputMode="decimal" max={batch.remainingQuantity} onChange={(event) => setBatchQuantities((current) => ({ ...current, [batch.batchId]: event.target.value }))} placeholder="0" value={batchQuantities[batch.batchId] ?? ""} /></label>
