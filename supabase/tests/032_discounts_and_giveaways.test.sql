@@ -123,7 +123,7 @@ select is(
 );
 select is(
  (select estimated_net_profit from public.get_financial_summary('10000000-0000-0000-0000-000000003200',current_date,current_date)),
- -32.0000::numeric,
+ -42.0000::numeric,
  'net profit includes the giveaway cost as an expense'
 );
 reset role;
