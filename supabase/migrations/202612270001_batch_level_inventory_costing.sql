@@ -2,11 +2,6 @@
 -- Existing on-hand stock is kept as one clearly-labelled opening lot because
 -- historical sales cannot reliably be attributed to individual old production runs.
 
--- Production movements already use the 'production' source in the
--- production module. Extend the original inventory source enum before lot
--- triggers begin interpreting those movements.
-alter type public.inventory_source_type add value if not exists 'production';
-
 create table public.inventory_batches (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
@@ -88,6 +83,27 @@ update public.products product
 set batch_tracked = true
 where exists (select 1 from public.recipes recipe
   where recipe.business_id = product.business_id and recipe.product_id = product.id);
+
+-- New production setups automatically turn on batch costing for their output.
+create or replace function private.enable_batch_tracking_for_production_output()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+begin
+  update public.products
+  set batch_tracked = true
+  where id = new.product_id
+    and business_id = new.business_id
+    and not batch_tracked;
+  return new;
+end;
+$basis$;
+
+create trigger recipes_enable_output_batch_tracking
+after insert or update of product_id on public.recipes
+for each row execute function private.enable_batch_tracking_for_production_output();
 
 create or replace function private.sync_product_batch_tracking()
 returns trigger
@@ -217,7 +233,7 @@ begin
       where batch.id = new.source_reference and batch.business_id = new.business_id;
 
     elsif v_source = 'purchasing' then
-      select item.unit_cost into v_unit_cost
+      select item.base_unit_cost into v_unit_cost
       from public.purchase_items item
       where item.purchase_id = new.source_reference
         and item.product_id = new.product_id
@@ -378,6 +394,38 @@ $basis$;
 revoke all on function public.get_product_inventory_batches(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.get_product_inventory_batches(uuid,uuid) to authenticated;
 
+-- Preserve the established record_sale API for ordinary products, but
+-- prevent callers from bypassing explicit batch allocation for tracked goods.
+alter function public.record_sale(jsonb,text,uuid,text,text)
+  rename to record_sale_legacy;
+
+create function public.record_sale(
+  p_items jsonb,
+  p_notes text default null,
+  p_customer_id uuid default null,
+  p_sales_channel text default 'walk_in',
+  p_payment_method text default 'cash'
+)
+returns public.sales
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+begin
+  if coalesce(current_setting('basis.batch_allocation_mode', true), 'off') <> 'manual'
+    and exists (
+      select 1
+      from jsonb_array_elements(p_items) item
+      join public.products product on product.id = (item ->> 'product_id')::uuid
+      where product.batch_tracked
+    ) then
+    raise exception 'This sale contains batch-tracked products. Use the batch-aware sales operation.'
+      using errcode = '22023';
+  end if;
+  return public.record_sale_legacy(p_items, p_notes, p_customer_id, p_sales_channel, p_payment_method);
+end;
+$basis$;
+
 -- The existing transaction function remains responsible for customer, payment,
 -- pricing, sale numbering and the single product-level stock deduction. This
 -- wrapper adds the chosen lot allocation in the same database transaction.
@@ -537,8 +585,10 @@ $basis$;
 
 -- All clients must use this boundary so batch-tracked products cannot be sold
 -- without an explicit allocation. The function calls record_sale as its owner.
+revoke all on function public.record_sale_legacy(jsonb,text,uuid,text,text) from public, anon, authenticated;
 revoke all on function public.record_sale(jsonb,text,uuid,text,text) from public, anon, authenticated;
 revoke all on function public.record_sale_with_batches(jsonb,text,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.record_sale(jsonb,text,uuid,text,text) to authenticated;
 grant execute on function public.record_sale_with_batches(jsonb,text,uuid,text,text) to authenticated;
 
 revoke all on function private.apply_inventory_batch_movement() from public, anon, authenticated;
