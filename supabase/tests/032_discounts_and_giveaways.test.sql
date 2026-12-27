@@ -68,6 +68,11 @@ select is(
  'the sale snapshots the per-unit discount'
 );
 select is(
+ (select discount_title_snapshot from public.sale_items where product_id='30000000-0000-0000-0000-000000003200' order by created_at desc limit 1),
+ 'Launch offer'::text,
+ 'the sale preserves the discount name used at checkout'
+);
+select is(
  (select total from public.sales order by sold_at desc limit 1),
  18.0000::numeric,
  'sale revenue uses the discounted selling price'
