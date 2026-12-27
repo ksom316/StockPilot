@@ -274,3 +274,74 @@ grant execute on function public.record_inventory_write_off(uuid,numeric,text,te
 
 comment on function public.record_inventory_write_off(uuid,numeric,text,text,jsonb,uuid) is
   'Atomically removes written-off stock, requires explicit batch allocations for tracked products, and snapshots the inventory loss cost.';
+
+
+-- Preserve production batch cost snapshots once any stock from the batch has
+-- been sold or written off. Later edits to linked expenses must not rewrite
+-- the unit cost underlying a historical sale or inventory loss.
+create or replace function private.prevent_late_production_cost_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+declare
+  v_batch_ids uuid[];
+  v_batch_id uuid;
+  v_product_id uuid;
+begin
+  if tg_op = 'INSERT' then
+    v_batch_ids := array[new.production_batch_id];
+  elsif tg_op = 'DELETE' then
+    v_batch_ids := array[old.production_batch_id];
+  else
+    v_batch_ids := array[old.production_batch_id, new.production_batch_id];
+  end if;
+
+  for v_product_id in
+    select distinct recipe.product_id
+    from public.production_batches batch
+    join public.recipes recipe
+      on recipe.id = batch.recipe_id
+     and recipe.business_id = batch.business_id
+    where batch.id = any(array_remove(v_batch_ids, null))
+    order by recipe.product_id
+  loop
+    perform 1
+    from public.products product
+    where product.id = v_product_id
+    for update;
+  end loop;
+
+  for v_batch_id in
+    select distinct ids.batch_id
+    from unnest(array_remove(v_batch_ids, null)) as ids(batch_id)
+  loop
+    if exists (
+      select 1
+      from public.inventory_batches lot
+      join public.sale_item_batch_allocations allocation
+        on allocation.batch_id = lot.id
+       and allocation.business_id = lot.business_id
+      where lot.source_type = 'production'
+        and lot.source_reference = v_batch_id
+    ) or exists (
+      select 1
+      from public.inventory_batches lot
+      join public.inventory_write_off_allocations allocation
+        on allocation.batch_id = lot.id
+       and allocation.business_id = lot.business_id
+      where lot.source_type = 'production'
+        and lot.source_reference = v_batch_id
+    ) then
+      raise exception 'Production costs cannot be changed after stock from this batch has been sold or written off'
+        using errcode = '23514';
+    end if;
+  end loop;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$basis$;
+
+revoke all on function private.prevent_late_production_cost_changes() from public, anon, authenticated;
