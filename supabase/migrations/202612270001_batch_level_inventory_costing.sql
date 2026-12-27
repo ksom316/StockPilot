@@ -178,6 +178,32 @@ create trigger products_sync_batch_tracking
 after insert or update of batch_tracked on public.products
 for each row execute function private.sync_product_batch_tracking();
 
+-- Batch-tracked cost is derived from the remaining lot values. Prevent direct
+-- catalog edits from temporarily making the displayed average disagree with
+-- those lot values; the trusted ledger replay sets this private marker.
+create or replace function private.prevent_manual_batch_cost_override()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $basis$
+begin
+  if old.batch_tracked
+    and (new.cost_price is distinct from old.cost_price
+      or new.cost_source is distinct from old.cost_source)
+    and coalesce(current_setting('basis.internal_cost_update', true), 'off') <> 'on'
+  then
+    raise exception 'Batch-tracked product cost is calculated from its stock batches'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$basis$;
+
+create trigger products_prevent_batch_cost_override
+before update of cost_price, cost_source on public.products
+for each row execute function private.prevent_manual_batch_cost_override();
+
 -- All stock already on hand becomes one opening lot. We do not pretend that
 -- old sales can be mapped to individual production sessions.
 insert into public.inventory_batches (
