@@ -91,6 +91,23 @@ select lives_ok(
   'a write-off can split quantities across two selected batches'
 );
 
+select lives_ok(
+  format(
+    'select public.record_inventory_write_off(
+      %L, 5, %L, %L, %L::jsonb, %L
+    )',
+    '30000000-0000-0000-0000-000000003100',
+    'spoiled',
+    'Damaged during storage',
+    jsonb_build_array(
+      jsonb_build_object('batch_id', current_setting('test.writeoff_batch_a'), 'quantity', '2'),
+      jsonb_build_object('batch_id', current_setting('test.writeoff_batch_b'), 'quantity', '3')
+    )::text,
+    '50000000-0000-0000-0000-000000003102'
+  ),
+  'retrying the same write-off request returns the original record'
+);
+
 select is(
   (select current_quantity from public.products where id = '30000000-0000-0000-0000-000000003100'),
   5.000::numeric,
