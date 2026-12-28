@@ -30,7 +30,7 @@ function SaleRow({ sale, currency }: { sale: SaleSummary; currency: string }) {
       <Td><Link className="font-medium text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" to={`/sales/${sale.id}`}>{sale.saleReference}</Link><div className="mt-1 text-xs text-muted-foreground">Customer: {sale.customerNameSnapshot ?? "Anonymous"}</div><div className="mt-1 max-w-xs break-words text-xs text-muted-foreground">{sale.notes ? `Note: ${sale.notes}` : "No note"}</div></Td>
       <Td>{formatSaleDate(sale.soldAt)}</Td>
       <Td>{sale.itemCount}</Td>
-      <Td>{labelRecorder(sale.recordedByName, sale.recordedByRole)}</Td>
+      <Td>{labelRecorder(sale)}</Td>
       <Td align="right" className="font-medium tabular-nums">{formatSaleMoney(sale.total, currency)}</Td>
       <Td align="right"><Button asChild size="sm" variant="outline"><Link aria-label={`View sale ${sale.saleReference}`} to={`/sales/${sale.id}`}>View</Link></Button></Td>
     </TableRow>
