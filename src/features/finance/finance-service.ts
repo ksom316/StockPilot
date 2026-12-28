@@ -48,12 +48,20 @@ export async function fetchExpenses(businessId: string): Promise<Expense[]> {
 export async function fetchExpenseAudit(businessId: string, expenseId: string): Promise<ExpenseAuditEvent[]> {
   const { data, error } = await requireClient().rpc("get_expense_audit", { p_business_id: businessId, p_expense_id: expenseId })
   if (error) throwFinanceError(error, "We couldn't load expense history.")
-  return (data ?? []).map((row) => ({
+  const rows = data as unknown as Array<{
+    action: ExpenseAuditEvent["action"]
+    actor_name: string | null
+    actor_role: string | null
+    changed_at: string
+    before_data: Record<string, unknown> | null
+    after_data: Record<string, unknown> | null
+  }> | null
+  return (rows ?? []).map((row) => ({
     action: row.action,
     actorLabel: `${row.actor_name || "Unknown member"} · ${row.actor_role || "Former member"}`,
     changedAt: row.changed_at,
-    beforeData: row.before_data as Record<string, unknown> | null,
-    afterData: row.after_data as Record<string, unknown> | null,
+    beforeData: row.before_data,
+    afterData: row.after_data,
   }))
 }
 
