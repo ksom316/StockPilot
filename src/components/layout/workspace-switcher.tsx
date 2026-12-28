@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Plus } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 
 import { BusinessLogo } from "@/components/branding/business-logo"
@@ -13,7 +14,9 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   const [open, setOpen] = useState(false)
   const [isSwitching, setIsSwitching] = useState(false)
   const [showHint, setShowHint] = useState(false)
+  const [hintPosition, setHintPosition] = useState<{ top: number; left: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (businesses.length < 1 || businesses.find((item) => item.id === business?.id)?.role !== "owner") return
@@ -21,6 +24,28 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     try { setShowHint(window.localStorage.getItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`) !== "dismissed") } catch { setShowHint(true) }
   }, [business?.id, businesses, user?.id])
+
+  useEffect(() => {
+    if (!showHint || collapsed) return
+    const updatePosition = () => {
+      const trigger = triggerRef.current
+      if (!trigger || trigger.getClientRects().length === 0) { setHintPosition(null); return }
+      const rect = trigger.getBoundingClientRect()
+      const width = Math.min(256, window.innerWidth - 32)
+      setHintPosition({
+        top: Math.min(rect.bottom + 8, Math.max(16, window.innerHeight - 132)),
+        left: Math.min(Math.max(16, rect.left), window.innerWidth - width - 16),
+      })
+    }
+    const frame = window.requestAnimationFrame(updatePosition)
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+    }
+  }, [showHint, collapsed])
 
   useEffect(() => {
     if (!open) return
@@ -44,18 +69,21 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   }
 
   return <div className="relative min-w-0" ref={ref}>
-    <button aria-expanded={open} aria-haspopup="menu" aria-label={`Current workspace: ${business.name}`} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center")} onClick={() => setOpen((value) => !value)} type="button">
+    <button ref={triggerRef} aria-expanded={open} aria-haspopup="menu" aria-label={`Current workspace: ${business.name}`} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center")} onClick={() => setOpen((value) => !value)} type="button">
       <BusinessLogo className="size-6" iconId={business.iconId} name={business.name} path={business.logoPath} />
       {!collapsed && <><span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground" title={business.name}>{business.name}</span><ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-sidebar-muted-foreground" /></>}
     </button>
-    {showHint && !collapsed && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-lg">
-      <p className="text-sm font-medium">Manage multiple businesses</p>
-      <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p>
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
-        <button className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Dismiss</button>
-        <button className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHintPermanently} type="button">Don't show this again</button>
-      </div>
-    </div>}
+    {showHint && !collapsed && hintPosition && createPortal(
+      <div className="pointer-events-auto fixed z-[100] w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-xl" style={{ top: hintPosition.top, left: hintPosition.left }}>
+        <p className="text-sm font-medium">Manage multiple businesses</p>
+        <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p>
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
+          <button className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Dismiss</button>
+          <button className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHintPermanently} type="button">Don't show this again</button>
+        </div>
+      </div>,
+      document.body,
+    )}
     {open && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg" role="menu">
       <p className="px-2.5 py-1.5 text-xs font-medium text-sidebar-muted-foreground">Your workspaces</p>
       {businesses.map((item) => <button aria-checked={item.id === business.id} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-sidebar-accent disabled:opacity-60" disabled={isSwitching} key={item.id} onClick={() => void choose(item.id)} role="menuitemradio" type="button"><BusinessLogo className="size-6" iconId={item.iconId} name={item.name} path={item.logoPath} /><span className="min-w-0 flex-1"><span className="block truncate">{item.name}</span><span className="block text-xs text-sidebar-muted-foreground capitalize">{item.role}</span></span>{item.id === business.id && <Check aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}</button>)}
