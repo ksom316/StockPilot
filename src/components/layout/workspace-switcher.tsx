@@ -40,12 +40,16 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   const dismissHint = () => { setShowHint(false); try { window.localStorage.setItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`, "dismissed") } catch { /* preference only */ } }
 
   return <div className="relative min-w-0" ref={ref}>
-    {showHint && !collapsed && <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-md"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-medium">Manage multiple businesses</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p></div><button aria-label="Dismiss workspace hint" className="text-xs text-muted-foreground hover:text-foreground" onClick={dismissHint} type="button">Dismiss</button></div></div>}
-    <button aria-expanded={open} aria-haspopup="menu" aria-label={`Current workspace: ${business.name}`} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center")} onClick={() => { setOpen((value) => !value); dismissHint() }} type="button">
+    <button aria-expanded={open} aria-haspopup="menu" aria-label={`Current workspace: ${business.name}`} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center")} onClick={() => setOpen((value) => !value)} type="button">
       <BusinessLogo className="size-6" iconId={business.iconId} name={business.name} path={business.logoPath} />
       {!collapsed && <><span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground" title={business.name}>{business.name}</span><ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-sidebar-muted-foreground" /></>}
     </button>
-    {open && <div className="absolute left-0 top-full z-50 mt-2 w-64 rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg" role="menu">
+    {showHint && !collapsed && <div className="mt-2 w-full min-w-0 rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-sm">
+      <p className="text-sm font-medium">Manage multiple businesses</p>
+      <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p>
+      <button className="mt-2 block max-w-full text-left text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Don't show this again</button>
+    </div>}
+    {open && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg" role="menu">
       <p className="px-2.5 py-1.5 text-xs font-medium text-sidebar-muted-foreground">Your workspaces</p>
       {businesses.map((item) => <button aria-checked={item.id === business.id} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-sidebar-accent disabled:opacity-60" disabled={isSwitching} key={item.id} onClick={() => void choose(item.id)} role="menuitemradio" type="button"><BusinessLogo className="size-6" iconId={item.iconId} name={item.name} path={item.logoPath} /><span className="min-w-0 flex-1"><span className="block truncate">{item.name}</span><span className="block text-xs text-sidebar-muted-foreground capitalize">{item.role}</span></span>{item.id === business.id && <Check aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}</button>)}
       <div className="my-1 border-t border-sidebar-border" />
