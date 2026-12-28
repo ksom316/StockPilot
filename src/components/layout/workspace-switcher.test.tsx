@@ -21,6 +21,15 @@ describe("WorkspaceSwitcher", () => {
     expect(switchBusiness).toHaveBeenCalledWith("business-2")
   })
 
+  it("renders the workspace menu outside the sidebar container", async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><TestAuthProvider value={createAuthValue({ session: testSession, user: testUser })}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: testMembership, businesses: [{ ...testBusiness, membershipId: testMembership.id, role: "owner" }] })}><WorkspaceSwitcher /></TestBusinessProvider></TestAuthProvider></MemoryRouter>)
+    await user.click(screen.getByRole("button", { name: /current workspace/i }))
+    const menu = screen.getByRole("menu")
+    expect(menu.parentElement).toBe(document.body)
+    expect(screen.getByRole("menuitem", { name: /create business/i })).toBeVisible()
+  })
+
   it("lets an owner dismiss the workspace hint without saving the preference", async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><TestAuthProvider value={createAuthValue({ session: testSession, user: testUser })}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: testMembership, role: "owner", businesses: [{ ...testBusiness, membershipId: testMembership.id, role: "owner" }] })}><WorkspaceSwitcher /></TestBusinessProvider></TestAuthProvider></MemoryRouter>)
