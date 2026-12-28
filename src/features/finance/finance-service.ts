@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase RPC rows are runtime-validated while mapping until generated DB types cover these nested results. */
-/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase RPC rows are runtime-validated while mapping until generated DB types cover these nested results. */
 import { supabase } from "@/lib/supabase"
 import { parseExpenseAmount } from "@/features/finance/finance-money"
 import { FinanceDataError, type Expense, type ExpenseAuditEvent, type ExpenseCategory, type ExpenseInput, type FinancialSummary, type ProductionBatchOption } from "@/features/finance/finance-types"
@@ -47,9 +46,23 @@ export async function fetchExpenses(businessId: string): Promise<Expense[]> {
 }
 
 export async function fetchExpenseAudit(businessId: string, expenseId: string): Promise<ExpenseAuditEvent[]> {
-  const { data, error } = await requireClient().from("expense_audit").select("action,actor_user_id,changed_at,before_data,after_data").eq("business_id", businessId).eq("expense_id", expenseId).order("changed_at", { ascending: true })
+  const { data, error } = await requireClient().rpc("get_expense_audit", { p_business_id: businessId, p_expense_id: expenseId })
   if (error) throwFinanceError(error, "We couldn't load expense history.")
-  return (data ?? []).map((row) => ({ action: row.action, actorLabel: "Team member", changedAt: row.changed_at, beforeData: row.before_data as Record<string, unknown> | null, afterData: row.after_data as Record<string, unknown> | null }))
+  const rows = data as unknown as Array<{
+    action: ExpenseAuditEvent["action"]
+    actor_name: string | null
+    actor_role: string | null
+    changed_at: string
+    before_data: Record<string, unknown> | null
+    after_data: Record<string, unknown> | null
+  }> | null
+  return (rows ?? []).map((row) => ({
+    action: row.action,
+    actorLabel: `${row.actor_name || "Unknown member"} · ${row.actor_role || "Former member"}`,
+    changedAt: row.changed_at,
+    beforeData: row.before_data,
+    afterData: row.after_data,
+  }))
 }
 
 export async function fetchFinancialSummary(businessId: string, startDate: string, endDate: string): Promise<FinancialSummary> {
