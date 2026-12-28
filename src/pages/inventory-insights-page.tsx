@@ -135,7 +135,7 @@ export function InventoryInsightsPage() {
   const visibleProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
     return (snapshot?.products ?? []).filter((product) => {
-      const matchesSearch = !normalizedSearch || product.productName.toLocaleLowerCase().includes(normalizedSearch) || product.productSku.toLocaleLowerCase().includes(normalizedSearch)
+      const matchesSearch = !normalizedSearch || product.productName.toLocaleLowerCase().includes(normalizedSearch) || (product.productSku ?? "").toLocaleLowerCase().includes(normalizedSearch)
       const matchesFilter = filter === "all"
         || (filter === "attention" && product.stock.reorderAttention)
         || (filter === "out" && product.stock.state === "OUT_OF_STOCK")
