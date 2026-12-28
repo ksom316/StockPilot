@@ -48,7 +48,7 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
       <BusinessLogo className="size-6" iconId={business.iconId} name={business.name} path={business.logoPath} />
       {!collapsed && <><span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground" title={business.name}>{business.name}</span><ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-sidebar-muted-foreground" /></>}
     </button>
-    {showHint && !collapsed && <div className="mt-1 w-full min-w-0 rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-sm">
+    {showHint && !collapsed && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-lg">
       <p className="text-sm font-medium">Manage multiple businesses</p>
       <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
