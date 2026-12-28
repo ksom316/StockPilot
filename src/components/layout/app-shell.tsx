@@ -102,7 +102,7 @@ export function AppShell() {
       <aside
         className={`sticky top-0 hidden h-dvh max-h-dvh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out lg:flex ${collapsed ? "w-[76px]" : "w-64"}`}
       >
-        <div className={`flex min-h-16 h-auto items-start gap-2.5 border-b border-sidebar-border px-4 py-3 ${collapsed ? "justify-center px-0" : ""}`}>
+        <div className={`flex h-16 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4 ${collapsed ? "justify-center px-0" : ""}`}>
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
               <BrandMark className="size-7 rounded-md" decorative />
