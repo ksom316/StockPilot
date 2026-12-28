@@ -21,6 +21,15 @@ describe("WorkspaceSwitcher", () => {
     expect(switchBusiness).toHaveBeenCalledWith("business-2")
   })
 
+  it("lets an owner dismiss the workspace hint without saving the preference", async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><TestAuthProvider value={createAuthValue({ session: testSession, user: testUser })}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: testMembership, role: "owner", businesses: [{ ...testBusiness, membershipId: testMembership.id, role: "owner" }] })}><WorkspaceSwitcher /></TestBusinessProvider></TestAuthProvider></MemoryRouter>)
+    expect(screen.getByText("Manage multiple businesses")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByText("Manage multiple businesses")).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(`stockpilot.workspace-hint.${testUser.id}`)).toBeNull()
+  })
+
   it("lets an owner permanently dismiss the workspace hint", async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><TestAuthProvider value={createAuthValue({ session: testSession, user: testUser })}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: testMembership, role: "owner", businesses: [{ ...testBusiness, membershipId: testMembership.id, role: "owner" }] })}><WorkspaceSwitcher /></TestBusinessProvider></TestAuthProvider></MemoryRouter>)

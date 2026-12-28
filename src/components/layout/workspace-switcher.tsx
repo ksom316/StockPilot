@@ -37,17 +37,24 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
     setIsSwitching(true)
     try { await switchBusiness(id); setOpen(false) } catch { /* the provider re-resolves the last valid workspace */ } finally { setIsSwitching(false) }
   }
-  const dismissHint = () => { setShowHint(false); try { window.localStorage.setItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`, "dismissed") } catch { /* preference only */ } }
+  const dismissHint = () => setShowHint(false)
+  const dismissHintPermanently = () => {
+    setShowHint(false)
+    try { window.localStorage.setItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`, "dismissed") } catch { /* preference only */ }
+  }
 
   return <div className="relative min-w-0" ref={ref}>
     <button aria-expanded={open} aria-haspopup="menu" aria-label={`Current workspace: ${business.name}`} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center")} onClick={() => setOpen((value) => !value)} type="button">
       <BusinessLogo className="size-6" iconId={business.iconId} name={business.name} path={business.logoPath} />
       {!collapsed && <><span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground" title={business.name}>{business.name}</span><ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-sidebar-muted-foreground" /></>}
     </button>
-    {showHint && !collapsed && <div className="mt-2 w-full min-w-0 rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-sm">
+    {showHint && !collapsed && <div className="mt-1 w-full min-w-0 rounded-lg border border-primary/20 bg-card p-3 text-foreground shadow-sm">
       <p className="text-sm font-medium">Manage multiple businesses</p>
       <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Switch workspaces or create another business here.</p>
-      <button className="mt-2 block max-w-full text-left text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Don't show this again</button>
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
+        <button className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Dismiss</button>
+        <button className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHintPermanently} type="button">Don't show this again</button>
+      </div>
     </div>}
     {open && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg" role="menu">
       <p className="px-2.5 py-1.5 text-xs font-medium text-sidebar-muted-foreground">Your workspaces</p>
