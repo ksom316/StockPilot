@@ -1,4 +1,5 @@
 import type { Category, CategoryInput, InventoryBatch, InventoryMovement, InventoryWriteOff, InventoryWriteOffInput, InventoryWriteOffReason, InventoryGiveaway, InventoryGiveawayInput, Product, ProductInput, StockMovementInput } from "@/features/inventory/inventory-types"
+import { fetchBusinessActorLabels } from "@/features/business/business-actors"
 import { supabase } from "@/lib/supabase"
 
 export class InventoryDataError extends Error {
@@ -92,7 +93,9 @@ export async function fetchInventoryMovements(businessId: string): Promise<Inven
     .order("created_at", { ascending: false })
 
   if (error) throw new InventoryDataError("We couldn't load movement history.", error.code)
-  return (data ?? []).map((row) => {
+  const rows = data ?? []
+  const actorLabels = await fetchBusinessActorLabels(businessId, rows.map((row) => row.actor_user_id))
+  return rows.map((row) => {
     const product = row.products as unknown as { name: string; sku: string | null; base_unit: string } | null
     return {
       id: row.id,
@@ -107,6 +110,7 @@ export async function fetchInventoryMovements(businessId: string): Promise<Inven
       quantityAfter: row.quantity_after_text,
       reason: row.reason as InventoryWriteOffReason,
       actorUserId: row.actor_user_id,
+      actorLabel: row.actor_user_id ? actorLabels.get(row.actor_user_id) ?? "Unknown member · Former member" : null,
       sourceType: row.source_type,
       sourceReference: row.source_reference,
       createdAt: row.created_at,
