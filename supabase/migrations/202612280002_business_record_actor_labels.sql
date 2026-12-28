@@ -28,6 +28,7 @@ begin
   left join public.business_members member
     on member.business_id = p_business_id
    and member.user_id = requested.user_id
+   and member.status = 'active'
   where exists (
     select 1 from public.inventory_movements movement
     where movement.business_id = p_business_id and movement.actor_user_id = requested.user_id
