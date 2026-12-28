@@ -150,7 +150,7 @@ export function InventoryMovementsPage() {
                 <Td align="right" className={`whitespace-nowrap font-semibold ${movement.quantity.startsWith("-") ? "text-foreground" : "text-primary"}`}>{movement.quantity.startsWith("-") ? <ArrowDownRight aria-hidden="true" className="mr-1 inline size-4" /> : <ArrowUpRight aria-hidden="true" className="mr-1 inline size-4" />}{signedQuantity(movement.quantity)} {movement.baseUnit}</Td>
                 <Td align="right" className="whitespace-nowrap">{formatQuantity(movement.quantityBefore)} → {formatQuantity(movement.quantityAfter)} {movement.baseUnit}</Td>
                 <Td className="max-w-64 whitespace-normal break-words text-muted-foreground">{movement.reason ?? "—"}</Td>
-                <Td className="text-muted-foreground">{movement.actorUserId ? "Team member" : "System"}</Td>
+                <Td className="text-muted-foreground">{movement.actorLabel ?? "System"}</Td>
                 <Td className="text-muted-foreground">{sourceLabels[movement.sourceType] ?? movement.sourceType}</Td>
               </TableRow>)}</TableBody>
             </Table>
