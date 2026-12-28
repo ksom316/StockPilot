@@ -1,3 +1,4 @@
+import { fetchBusinessActorLabels } from "@/features/business/business-actors"
 import { supabase } from "@/lib/supabase"
 import { SalesDataError, type RecordedSale, type RecordSaleInput, type SaleDetail, type SaleItem, type SaleSummary } from "@/features/sales/sales-types"
 
@@ -48,6 +49,8 @@ export async function fetchSales(businessId: string): Promise<SaleSummary[]> {
     rows.push(...page)
     if (page.length < pageSize) break
   }
+  const missingRecorderIds = rows.filter((row) => !row.recorded_by_name_snapshot).map((row) => row.created_by)
+  const actorLabels = await fetchBusinessActorLabels(businessId, missingRecorderIds)
   return rows.map((row) => {
     const items = (row.sale_items ?? []).map(mapSaleItem)
     return {
@@ -62,6 +65,7 @@ export async function fetchSales(businessId: string): Promise<SaleSummary[]> {
       createdBy: row.created_by,
       recordedByName: row.recorded_by_name_snapshot,
       recordedByRole: row.recorded_by_role_snapshot,
+      recordedByLabel: row.recorded_by_name_snapshot ? `${row.recorded_by_name_snapshot}${row.recorded_by_role_snapshot ? ` · ${String(row.recorded_by_role_snapshot)[0].toUpperCase()}${String(row.recorded_by_role_snapshot).slice(1)}` : ""}` : actorLabels.get(row.created_by) ?? "Unknown member · Former member",
       salesChannel: row.sales_channel,
       paymentMethod: row.payment_method,
       itemCount: items.length,
@@ -82,6 +86,7 @@ export async function fetchSale(businessId: string, saleId: string): Promise<Sal
   if (error) throw new SalesDataError("We couldn't load this sale. Please try again.", error.code)
   if (!data) return null
   const items = (data.sale_items ?? []).map(mapSaleItem)
+  const actorLabels = !data.recorded_by_name_snapshot ? await fetchBusinessActorLabels(businessId, [data.created_by]) : new Map<string, string>()
   const { data: allocations, error: allocationError } = await supabase
     .from("sale_item_batch_allocations")
     .select("sale_item_id,batch_id,quantity_text:quantity::text,unit_cost_text:unit_cost_snapshot::text,total_cost_text:total_cost_snapshot::text,revenue_text:revenue_snapshot::text,profit_text:profit_snapshot::text,inventory_batches(label)")
@@ -119,6 +124,7 @@ export async function fetchSale(businessId: string, saleId: string): Promise<Sal
     createdBy: data.created_by,
     recordedByName: data.recorded_by_name_snapshot,
     recordedByRole: data.recorded_by_role_snapshot,
+    recordedByLabel: data.recorded_by_name_snapshot ? `${data.recorded_by_name_snapshot}${data.recorded_by_role_snapshot ? ` · ${String(data.recorded_by_role_snapshot)[0].toUpperCase()}${String(data.recorded_by_role_snapshot).slice(1)}` : ""}` : actorLabels.get(data.created_by) ?? "Unknown member · Former member",
     salesChannel: data.sales_channel,
     paymentMethod: data.payment_method,
     items,
