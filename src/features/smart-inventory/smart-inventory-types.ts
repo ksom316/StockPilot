@@ -23,7 +23,7 @@ export type SmartInventoryMovementContext =
 export interface SmartInventoryProduct {
   productId: string
   productName: string
-  productSku: string
+  productSku: string | null
   stock: {
     currentQuantity: string
     lowStockThreshold: string
