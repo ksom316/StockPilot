@@ -1,3 +1,4 @@
+import { fetchBusinessActorLabels } from "@/features/business/business-actors"
 import { supabase } from "@/lib/supabase"
 import { PurchasingDataError, type ManagedSupplier, type PurchaseDetail, type PurchaseItem, type PurchaseSummary, type RecordedPurchase, type RecordPurchaseInput, type Supplier, type SupplierInput } from "@/features/purchasing/purchasing-types"
 
@@ -65,9 +66,11 @@ export async function setSupplierActive(businessId: string, supplierId: string, 
 export async function fetchPurchases(businessId: string): Promise<PurchaseSummary[]> {
   const { data, error } = await requireClient().from("purchases").select(purchaseSelect).eq("business_id", businessId).order("received_at", { ascending: false })
   if (error) throw new PurchasingDataError("We couldn't load purchase history. Please try again.", error.code)
-  return (data ?? []).map((row) => {
+  const rows = data ?? []
+  const actorLabels = await fetchBusinessActorLabels(businessId, rows.map((row) => row.created_by))
+  return rows.map((row) => {
     const items = (row.purchase_items ?? []).map(mapPurchaseItem)
-    return { id: row.id, purchaseReference: row.purchase_reference, receivedAt: row.received_at, supplierName: row.supplier_name, subtotal: row.subtotal_text, total: row.total_text, notes: row.notes, itemCount: items.length, items: items.map(({ productName, productSku }) => ({ productName, productSku })) }
+    return { id: row.id, purchaseReference: row.purchase_reference, receivedAt: row.received_at, supplierName: row.supplier_name, subtotal: row.subtotal_text, total: row.total_text, notes: row.notes, recordedByLabel: actorLabels.get(row.created_by) ?? "Unknown member · Former member", itemCount: items.length, items: items.map(({ productName, productSku }) => ({ productName, productSku })) }
   })
 }
 
@@ -75,7 +78,8 @@ export async function fetchPurchase(businessId: string, purchaseId: string): Pro
   const { data, error } = await requireClient().from("purchases").select(purchaseSelect).eq("business_id", businessId).eq("id", purchaseId).maybeSingle()
   if (error) throw new PurchasingDataError("We couldn't load this purchase. Please try again.", error.code)
   if (!data) return null
-  return { id: data.id, purchaseReference: data.purchase_reference, receivedAt: data.received_at, supplierName: data.supplier_name, subtotal: data.subtotal_text, total: data.total_text, notes: data.notes, items: (data.purchase_items ?? []).map(mapPurchaseItem) }
+  const actorLabels = await fetchBusinessActorLabels(businessId, [data.created_by])
+  return { id: data.id, purchaseReference: data.purchase_reference, receivedAt: data.received_at, supplierName: data.supplier_name, subtotal: data.subtotal_text, total: data.total_text, notes: data.notes, recordedByLabel: actorLabels.get(data.created_by) ?? "Unknown member · Former member", items: (data.purchase_items ?? []).map(mapPurchaseItem) }
 }
 
 function mapPurchaseItem(row: { id: string; product_name: string; product_sku: string | null; quantity_text: string; unit_cost_text: string; line_total_text: string; base_unit: string; purchase_unit: string; conversion_quantity_text: string; inventory_quantity_text: string; base_unit_cost_text: string }): PurchaseItem {

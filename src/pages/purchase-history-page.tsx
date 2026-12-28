@@ -72,7 +72,7 @@ export function PurchaseHistoryPage() {
               <Td>{showDate(purchase.receivedAt)}</Td>
               <Td>{purchase.supplierName || "No supplier"}</Td>
               <Td>{purchase.itemCount}</Td>
-              <Td>Team member</Td>
+              <Td>{purchase.recordedByLabel}</Td>
               <Td align="right" className="font-medium tabular-nums">{formatPurchaseMoney(purchase.total, business.currency)}</Td>
               <Td align="right"><ViewLink purchase={purchase} /></Td>
             </TableRow>)}</TableBody>
@@ -80,7 +80,7 @@ export function PurchaseHistoryPage() {
         </TableContainer>
         <ul aria-label="Purchase history" className="space-y-3 md:hidden">{rows.map((purchase) => <li className="rounded-lg border border-border bg-card p-4" key={purchase.id}>
           <div className="flex justify-between gap-3"><div className="min-w-0"><Link className="break-all font-semibold text-primary" to={`/purchasing/${purchase.id}`}>{purchase.purchaseReference}</Link><p className="mt-1 text-sm text-muted-foreground">{showDate(purchase.receivedAt)}</p></div><span className="shrink-0 font-semibold tabular-nums">{formatPurchaseMoney(purchase.total, business.currency)}</span></div>
-          <p className="mt-3 text-sm text-muted-foreground">{purchase.supplierName || "No supplier"} · {purchase.itemCount} {purchase.itemCount === 1 ? "item" : "items"} · Team member</p>
+          <p className="mt-3 text-sm text-muted-foreground">{purchase.supplierName || "No supplier"} · {purchase.itemCount} {purchase.itemCount === 1 ? "item" : "items"} · {purchase.recordedByLabel}</p>
           <ViewLink purchase={purchase} />
         </li>)}</ul>
       </>}

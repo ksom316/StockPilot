@@ -22,7 +22,7 @@ function formatSaleDate(value: string) {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
 }
 
-function labelRecorder(name: string | null | undefined, role: string | null | undefined) { return name ? name + (role ? " \u00b7 " + role[0].toUpperCase() + role.slice(1) : "") : "Unknown team member" }
+function labelRecorder(sale: SaleSummary) { return sale.recordedByLabel ?? (sale.recordedByName ? sale.recordedByName + (sale.recordedByRole ? " · " + sale.recordedByRole[0].toUpperCase() + sale.recordedByRole.slice(1) : "") : "Unknown member · Former member") }
 
 function SaleRow({ sale, currency }: { sale: SaleSummary; currency: string }) {
   return (
@@ -30,7 +30,7 @@ function SaleRow({ sale, currency }: { sale: SaleSummary; currency: string }) {
       <Td><Link className="font-medium text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" to={`/sales/${sale.id}`}>{sale.saleReference}</Link><div className="mt-1 text-xs text-muted-foreground">Customer: {sale.customerNameSnapshot ?? "Anonymous"}</div><div className="mt-1 max-w-xs break-words text-xs text-muted-foreground">{sale.notes ? `Note: ${sale.notes}` : "No note"}</div></Td>
       <Td>{formatSaleDate(sale.soldAt)}</Td>
       <Td>{sale.itemCount}</Td>
-      <Td>{labelRecorder(sale.recordedByName, sale.recordedByRole)}</Td>
+      <Td>{labelRecorder(sale)}</Td>
       <Td align="right" className="font-medium tabular-nums">{formatSaleMoney(sale.total, currency)}</Td>
       <Td align="right"><Button asChild size="sm" variant="outline"><Link aria-label={`View sale ${sale.saleReference}`} to={`/sales/${sale.id}`}>View</Link></Button></Td>
     </TableRow>
@@ -92,7 +92,7 @@ export function SalesHistoryPage() {
               <TableBody>{filteredSales.map((sale) => <SaleRow currency={business.currency} key={sale.id} sale={sale} />)}</TableBody>
             </Table>
           </TableContainer>
-          <ul aria-label="Sales history" className="space-y-3 md:hidden">{filteredSales.map((sale) => <li className="rounded-lg border border-border bg-card p-4" key={sale.id}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link className="break-all font-semibold text-primary hover:underline" to={`/sales/${sale.id}`}>{sale.saleReference}</Link><p className="mt-1 text-sm text-muted-foreground">{formatSaleDate(sale.soldAt)}</p></div><span className="shrink-0 font-semibold tabular-nums">{formatSaleMoney(sale.total, business.currency)}</span></div><div className="mt-3 text-sm"><span className="font-medium">Customer:</span> {sale.customerNameSnapshot ?? "Anonymous"}</div><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span>{sale.itemCount} {sale.itemCount === 1 ? "item" : "items"}</span><span>{labelRecorder(sale.recordedByName, sale.recordedByRole)}</span>{sale.notes && <span className="max-w-full break-words">Note: {sale.notes}</span>}</div><Button asChild className="mt-4 w-full" size="sm" variant="outline"><Link aria-label={`View sale ${sale.saleReference}`} to={`/sales/${sale.id}`}>View sale</Link></Button></li>)}</ul>
+          <ul aria-label="Sales history" className="space-y-3 md:hidden">{filteredSales.map((sale) => <li className="rounded-lg border border-border bg-card p-4" key={sale.id}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link className="break-all font-semibold text-primary hover:underline" to={`/sales/${sale.id}`}>{sale.saleReference}</Link><p className="mt-1 text-sm text-muted-foreground">{formatSaleDate(sale.soldAt)}</p></div><span className="shrink-0 font-semibold tabular-nums">{formatSaleMoney(sale.total, business.currency)}</span></div><div className="mt-3 text-sm"><span className="font-medium">Customer:</span> {sale.customerNameSnapshot ?? "Anonymous"}</div><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span>{sale.itemCount} {sale.itemCount === 1 ? "item" : "items"}</span><span>{labelRecorder(sale)}</span>{sale.notes && <span className="max-w-full break-words">Note: {sale.notes}</span>}</div><Button asChild className="mt-4 w-full" size="sm" variant="outline"><Link aria-label={`View sale ${sale.saleReference}`} to={`/sales/${sale.id}`}>View sale</Link></Button></li>)}</ul>
         </>
       )}
     </section>

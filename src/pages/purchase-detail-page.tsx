@@ -33,7 +33,7 @@ export function PurchaseDetailPage() {
           </header>
           <dl className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-2">
             <div><dt className="text-sm text-muted-foreground">Supplier</dt><dd className="mt-1 break-words font-medium">{purchase.data.supplierName || "No supplier"}</dd></div>
-            <div><dt className="text-sm text-muted-foreground">Recorded by</dt><dd className="mt-1 font-medium">Team member</dd></div>
+            <div><dt className="text-sm text-muted-foreground">Recorded by</dt><dd className="mt-1 font-medium">{purchase.data.recordedByLabel}</dd></div>
             {purchase.data.notes && <div className="sm:col-span-2"><dt className="text-sm text-muted-foreground">Note</dt><dd className="mt-1 whitespace-pre-wrap break-words">{purchase.data.notes}</dd></div>}
           </dl>
           <section aria-labelledby="purchase-items-heading" className="overflow-hidden rounded-lg border border-border bg-card">

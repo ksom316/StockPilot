@@ -37,6 +37,7 @@ export interface SaleSummary {
   createdBy: string
   recordedByName?: string | null
   recordedByRole?: "owner" | "manager" | "employee" | "cashier" | null
+  recordedByLabel?: string
   salesChannel?: SalesChannel
   paymentMethod?: PaymentMethod
   itemCount: number

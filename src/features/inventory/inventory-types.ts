@@ -93,6 +93,7 @@ export interface InventoryMovement {
   quantityAfter: string
   reason: string | null
   actorUserId: string | null
+  actorLabel: string | null
   sourceType: string
   sourceReference: string | null
   createdAt: string

@@ -150,7 +150,7 @@ export function InventoryMovementsPage() {
                 <Td align="right" className={`whitespace-nowrap font-semibold ${movement.quantity.startsWith("-") ? "text-foreground" : "text-primary"}`}>{movement.quantity.startsWith("-") ? <ArrowDownRight aria-hidden="true" className="mr-1 inline size-4" /> : <ArrowUpRight aria-hidden="true" className="mr-1 inline size-4" />}{signedQuantity(movement.quantity)} {movement.baseUnit}</Td>
                 <Td align="right" className="whitespace-nowrap">{formatQuantity(movement.quantityBefore)} → {formatQuantity(movement.quantityAfter)} {movement.baseUnit}</Td>
                 <Td className="max-w-64 whitespace-normal break-words text-muted-foreground">{movement.reason ?? "—"}</Td>
-                <Td className="text-muted-foreground">{movement.actorUserId ? "Team member" : "System"}</Td>
+                <Td className="text-muted-foreground">{movement.actorLabel ?? "System"}</Td>
                 <Td className="text-muted-foreground">{sourceLabels[movement.sourceType] ?? movement.sourceType}</Td>
               </TableRow>)}</TableBody>
             </Table>
@@ -175,7 +175,7 @@ function MovementCard({ movement }: { movement: InventoryMovement }) {
       <div className="mt-3 flex flex-wrap items-center gap-2"><MovementType type={movement.movementType} /><span className="text-xs text-muted-foreground">{sourceLabels[movement.sourceType] ?? movement.sourceType}</span></div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Balance before</dt><dd className="mt-1 font-medium">{formatQuantity(movement.quantityBefore)} {movement.baseUnit}</dd></div><div><dt className="text-xs text-muted-foreground">Balance after</dt><dd className="mt-1 font-medium">{formatQuantity(movement.quantityAfter)} {movement.baseUnit}</dd></div></dl>
       {movement.reason && <p className="mt-3 break-words text-sm text-muted-foreground">{movement.reason}</p>}
-      <p className="mt-3 text-xs text-muted-foreground">{formatTimestamp(movement.createdAt)} · {movement.actorUserId ? "Team member" : "System"}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{formatTimestamp(movement.createdAt)} · {movement.actorLabel ?? "System"}</p>
     </li>
   )
 }
