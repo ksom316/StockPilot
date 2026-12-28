@@ -1,12 +1,16 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import { TestAuthProvider, TestBusinessProvider, createAuthValue, createBusinessValue, testBusiness, testMembership, testSession, testUser } from "@/test/auth-test-utils"
 
 describe("WorkspaceSwitcher", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it("shows accessible workspaces and switches the active workspace", async () => {
     const user = userEvent.setup()
     const switchBusiness = vi.fn().mockResolvedValue(undefined)
@@ -15,6 +19,15 @@ describe("WorkspaceSwitcher", () => {
     expect(screen.getByRole("menuitemradio", { name: /second workspace/i })).toHaveTextContent("employee")
     await user.click(screen.getByRole("menuitemradio", { name: /second workspace/i }))
     expect(switchBusiness).toHaveBeenCalledWith("business-2")
+  })
+
+  it("lets an owner permanently dismiss the workspace hint", async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><TestAuthProvider value={createAuthValue({ session: testSession, user: testUser })}><TestBusinessProvider value={createBusinessValue({ business: testBusiness, membership: testMembership, role: "owner", businesses: [{ ...testBusiness, membershipId: testMembership.id, role: "owner" }] })}><WorkspaceSwitcher /></TestBusinessProvider></TestAuthProvider></MemoryRouter>)
+    expect(screen.getByText("Manage multiple businesses")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Don't show this again" }))
+    expect(screen.queryByText("Manage multiple businesses")).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(`stockpilot.workspace-hint.${testUser.id}`)).toBe("dismissed")
   })
 
   it("exposes creation from the workspace menu", async () => {
