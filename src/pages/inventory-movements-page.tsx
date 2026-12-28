@@ -175,7 +175,7 @@ function MovementCard({ movement }: { movement: InventoryMovement }) {
       <div className="mt-3 flex flex-wrap items-center gap-2"><MovementType type={movement.movementType} /><span className="text-xs text-muted-foreground">{sourceLabels[movement.sourceType] ?? movement.sourceType}</span></div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Balance before</dt><dd className="mt-1 font-medium">{formatQuantity(movement.quantityBefore)} {movement.baseUnit}</dd></div><div><dt className="text-xs text-muted-foreground">Balance after</dt><dd className="mt-1 font-medium">{formatQuantity(movement.quantityAfter)} {movement.baseUnit}</dd></div></dl>
       {movement.reason && <p className="mt-3 break-words text-sm text-muted-foreground">{movement.reason}</p>}
-      <p className="mt-3 text-xs text-muted-foreground">{formatTimestamp(movement.createdAt)} · {movement.actorUserId ? "Team member" : "System"}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{formatTimestamp(movement.createdAt)} · {movement.actorLabel ?? "System"}</p>
     </li>
   )
 }
