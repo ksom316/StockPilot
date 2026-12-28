@@ -52,6 +52,7 @@ export interface PurchaseSummary {
   subtotal: string
   total: string
   notes: string | null
+  recordedByLabel: string
   itemCount: number
   items: Pick<PurchaseItem, "productName" | "productSku">[]
 }
