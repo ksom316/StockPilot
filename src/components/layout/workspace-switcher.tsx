@@ -15,7 +15,9 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   const [isSwitching, setIsSwitching] = useState(false)
   const [showHint, setShowHint] = useState(false)
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number } | null>(null)
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -49,7 +51,34 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
 
   useEffect(() => {
     if (!open) return
-    const close = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
+    const updatePosition = () => {
+      const trigger = triggerRef.current
+      if (!trigger || trigger.getClientRects().length === 0) { setMenuPosition(null); return }
+      const rect = trigger.getBoundingClientRect()
+      const width = Math.min(256, window.innerWidth - 16)
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8)
+      const estimatedHeight = Math.min(320, window.innerHeight - 32)
+      const top = rect.bottom + estimatedHeight + 8 > window.innerHeight
+        ? Math.max(8, rect.top - estimatedHeight - 8)
+        : rect.bottom + 8
+      setMenuPosition({ top, left })
+    }
+    const frame = window.requestAnimationFrame(updatePosition)
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const close = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (!ref.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
+    }
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false) }
     document.addEventListener("mousedown", close)
     document.addEventListener("keydown", escape)
@@ -84,11 +113,19 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
       </div>,
       document.body,
     )}
-    {open && <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg" role="menu">
-      <p className="px-2.5 py-1.5 text-xs font-medium text-sidebar-muted-foreground">Your workspaces</p>
-      {businesses.map((item) => <button aria-checked={item.id === business.id} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-sidebar-accent disabled:opacity-60" disabled={isSwitching} key={item.id} onClick={() => void choose(item.id)} role="menuitemradio" type="button"><BusinessLogo className="size-6" iconId={item.iconId} name={item.name} path={item.logoPath} /><span className="min-w-0 flex-1"><span className="block truncate">{item.name}</span><span className="block text-xs text-sidebar-muted-foreground capitalize">{item.role}</span></span>{item.id === business.id && <Check aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}</button>)}
-      <div className="my-1 border-t border-sidebar-border" />
-      <Link className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-sidebar-accent" onClick={() => setOpen(false)} role="menuitem" to="/businesses/new"><Plus aria-hidden="true" className="size-4" />Create business</Link>
-    </div>}
+    {open && menuPosition && createPortal(
+      <div
+        ref={menuRef}
+        className="fixed z-[110] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-xl"
+        role="menu"
+        style={{ top: menuPosition.top, left: menuPosition.left, maxHeight: `calc(100dvh - ${menuPosition.top}px - 8px)` }}
+      >
+        <p className="px-2.5 py-1.5 text-xs font-medium text-sidebar-muted-foreground">Your workspaces</p>
+        {businesses.map((item) => <button aria-checked={item.id === business.id} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-sidebar-accent disabled:opacity-60" disabled={isSwitching} key={item.id} onClick={() => void choose(item.id)} role="menuitemradio" type="button"><BusinessLogo className="size-6" iconId={item.iconId} name={item.name} path={item.logoPath} /><span className="min-w-0 flex-1"><span className="block truncate">{item.name}</span><span className="block text-xs text-sidebar-muted-foreground capitalize">{item.role}</span></span>{item.id === business.id && <Check aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}</button>)}
+        <div className="my-1 border-t border-sidebar-border" />
+        <Link className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-sidebar-accent" onClick={() => setOpen(false)} role="menuitem" to="/businesses/new"><Plus aria-hidden="true" className="size-4" />Create business</Link>
+      </div>,
+      document.body,
+    )}
   </div>
 }
