@@ -41,6 +41,7 @@ export function InventoryPage() {
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("active")
+  const [sortOrder, setSortOrder] = useState("default")
   const [showProductForm, setShowProductForm] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [stockProduct, setStockProduct] = useState<Product | null>(null)
@@ -66,6 +67,20 @@ export function InventoryPage() {
       return matchesSearch && matchesCategory && matchesStatus && matchesStock
     })
   }, [categoryFilter, products.data, search, statusFilter, stockFilter])
+
+  const sortedProducts = useMemo(() => {
+    const sorted = [...filteredProducts]
+    if (sortOrder === "discount") {
+      return sorted.sort((a, b) => {
+        const aPrice = discountedPrice(a.sellingPrice, a.discount)
+        const bPrice = discountedPrice(b.sellingPrice, b.discount)
+        const aSavings = aPrice === null ? -1 : Number(a.sellingPrice) - aPrice
+        const bSavings = bPrice === null ? -1 : Number(b.sellingPrice) - bPrice
+        return bSavings - aSavings
+      })
+    }
+    return sorted
+  }, [filteredProducts, sortOrder])
 
   const saveProduct = async (input: ProductInput) => {
     if (editingProduct) {
@@ -137,6 +152,13 @@ export function InventoryPage() {
           </select>
         </label>
         <label>
+          <span className="sr-only">Sort products</span>
+          <select className="h-9 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring" onChange={(event) => setSortOrder(event.target.value)} value={sortOrder}>
+            <option value="default">Default order</option>
+            <option value="discount">Discount</option>
+          </select>
+        </label>
+        <label>
           <span className="sr-only">Filter by stock attention</span>
           <select className="h-9 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring" onChange={(event) => { const next = new URLSearchParams(searchParams); if (event.target.value === "all") next.delete("stock"); else next.set("stock", event.target.value); setSearchParams(next, { replace: true }) }} value={stockFilter}>
             <option value="all">All stock levels</option>
@@ -164,10 +186,10 @@ export function InventoryPage() {
           <TableContainer className="hidden 2xl:block overflow-x-hidden">
             <Table className="w-full min-w-0 table-fixed">
               <TableHead><tr><Th className="w-[17%]">Product</Th><Th className="w-[10%]">Category</Th><Th align="right" className="w-[11%]">Price</Th><Th align="right" className="w-[10%]">Quantity</Th><Th className="w-[10%]">Stock</Th><Th className="w-[42%]"><span className="sr-only">Actions</span></Th></tr></TableHead>
-              <TableBody>{filteredProducts.map((product) => <ProductRow canManage={canManage} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} onDiscount={() => setDiscountProduct(product)} onGiveaway={() => setGiveawayProduct(product)} canManagePromotions={canManagePromotions} product={product} />)}</TableBody>
+              <TableBody>{sortedProducts.map((product) => <ProductRow canManage={canManage} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} onDiscount={() => setDiscountProduct(product)} onGiveaway={() => setGiveawayProduct(product)} canManagePromotions={canManagePromotions} product={product} />)}</TableBody>
             </Table>
           </TableContainer>
-          <div className="grid gap-3 2xl:hidden">{filteredProducts.map((product) => <ProductCard canManage={canManage} canManagePromotions={canManagePromotions} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} onDiscount={() => setDiscountProduct(product)} onGiveaway={() => setGiveawayProduct(product)} product={product} />)}</div>
+          <div className="grid gap-3 2xl:hidden">{sortedProducts.map((product) => <ProductCard canManage={canManage} canManagePromotions={canManagePromotions} currency={business.currency} key={product.id} onEdit={() => setEditingProduct(product)} onManageSuppliers={() => setSupplierProduct(product)} onStock={() => setStockProduct(product)} onWriteOff={() => setWriteOffProduct(product)} onDiscount={() => setDiscountProduct(product)} onGiveaway={() => setGiveawayProduct(product)} product={product} />)}</div>
         </>
       )}
 
@@ -201,7 +223,7 @@ function ProductRow({ product, currency, canManage, canManagePromotions, onEdit,
     <Td align="right">{discountedPrice(product.sellingPrice,product.discount) !== null ? <><span className="mr-1 text-xs text-muted-foreground line-through">{formatMoney(product.sellingPrice,currency)}</span><span className="font-semibold text-primary">{formatMoney(String(discountedPrice(product.sellingPrice,product.discount)),currency)}</span><p className="text-xs text-primary">{product.discount?.title}</p></> : formatMoney(product.sellingPrice, currency)}</Td>
     <Td align="right" className="font-medium">{formatQuantity(product.currentQuantity)} {product.baseUnit}</Td>
     <Td><StockBadge state={stockState} /></Td>
-    <Td className="w-[42%]"><div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap"><Button asChild className="shrink-0 px-2" size="sm" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History aria-hidden="true" className="mr-1.5 size-3.5" />History</Link></Button>{canManagePromotions && <><Button className="shrink-0 px-2" onClick={onDiscount} size="sm" variant="outline">{product.discount ? "Discount" : "Add discount"}</Button><Button className="shrink-0 px-2" onClick={onGiveaway} size="sm" variant="outline">Giveaway</Button></>}{canManage && <><Button aria-label={`Manage suppliers for ${product.name}`} className="shrink-0 px-2" onClick={onManageSuppliers} size="sm" variant="outline">Suppliers</Button><Button aria-label={`Manage stock for ${product.name}`} className="shrink-0 px-2" onClick={onStock} size="sm" variant="outline"><ArrowUpDown className="mr-1.5 size-3.5" />Stock</Button><Button aria-label={`Write off stock for ${product.name}`} className="shrink-0 px-2" onClick={onWriteOff} size="sm" variant="outline">Write off</Button><Button aria-label={`Edit ${product.name}`} onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button></>}</div></Td>
+    <Td className="w-[42%]"><div className="flex flex-wrap items-center justify-end gap-2"><Button asChild className="shrink-0 px-2" size="sm" variant="outline"><Link aria-label={`View stock history for ${product.name}`} to={`/inventory/movements?productId=${encodeURIComponent(product.id)}`}><History aria-hidden="true" className="mr-1.5 size-3.5" />History</Link></Button>{canManagePromotions && <><Button className="shrink-0 px-2" onClick={onDiscount} size="sm" variant="outline">{product.discount ? "Discount" : "Add discount"}</Button><Button className="shrink-0 px-2" onClick={onGiveaway} size="sm" variant="outline">Giveaway</Button></>}{canManage && <><Button aria-label={`Manage suppliers for ${product.name}`} className="shrink-0 px-2" onClick={onManageSuppliers} size="sm" variant="outline">Suppliers</Button><Button aria-label={`Manage stock for ${product.name}`} className="shrink-0 px-2" onClick={onStock} size="sm" variant="outline"><ArrowUpDown className="mr-1.5 size-3.5" />Stock</Button><Button aria-label={`Write off stock for ${product.name}`} className="shrink-0 px-2" onClick={onWriteOff} size="sm" variant="outline">Write off</Button><Button aria-label={`Edit ${product.name}`} onClick={onEdit} size="sm" variant="outline"><Pencil className="size-3.5" /></Button></>}</div></Td>
   </TableRow>
 }
 
