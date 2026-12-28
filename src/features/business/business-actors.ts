@@ -3,7 +3,9 @@ import { supabase } from "@/lib/supabase"
 export async function fetchBusinessActorLabels(businessId: string, userIds: Array<string | null | undefined>): Promise<Map<string, string>> {
   const ids = [...new Set(userIds.filter((id): id is string => Boolean(id)))]
   if (!ids.length || !supabase) return new Map()
-  const { data, error } = await supabase.rpc("get_business_actor_labels", { p_business_id: businessId, p_user_ids: ids })
+  const result = await supabase.rpc("get_business_actor_labels", { p_business_id: businessId, p_user_ids: ids })
+  if (!result) return new Map()
+  const { data, error } = result
   if (error) throw new Error("We couldn't load record owners. Please refresh and try again.")
   return new Map((data ?? []).map((row: { user_id: string; actor_label: string }) => [row.user_id, row.actor_label]))
 }
