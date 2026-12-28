@@ -6,6 +6,8 @@ export async function fetchBusinessActorLabels(businessId: string, userIds: Arra
   const result = await supabase.rpc("get_business_actor_labels", { p_business_id: businessId, p_user_ids: ids })
   if (!result) return new Map()
   const { data, error } = result
-  if (error) throw new Error("We couldn't load record owners. Please refresh and try again.")
+  // Actor names are supplementary; keep record history available if the lookup
+  // function has not been migrated yet or is temporarily unavailable.
+  if (error) return new Map()
   return new Map((data ?? []).map((row: { user_id: string; actor_label: string }) => [row.user_id, row.actor_label]))
 }
