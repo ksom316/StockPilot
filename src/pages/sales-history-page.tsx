@@ -22,7 +22,7 @@ function formatSaleDate(value: string) {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
 }
 
-function labelRecorder(name: string | null | undefined, role: string | null | undefined) { return name ? name + (role ? " \u00b7 " + role[0].toUpperCase() + role.slice(1) : "") : "Unknown team member" }
+function labelRecorder(sale: SaleSummary) { return sale.recordedByLabel ?? (sale.recordedByName ? sale.recordedByName + (sale.recordedByRole ? " · " + sale.recordedByRole[0].toUpperCase() + sale.recordedByRole.slice(1) : "") : "Unknown member · Former member") }
 
 function SaleRow({ sale, currency }: { sale: SaleSummary; currency: string }) {
   return (
