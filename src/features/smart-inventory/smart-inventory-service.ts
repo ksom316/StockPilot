@@ -72,7 +72,7 @@ function parseProduct(value: unknown): SmartInventoryProduct {
   return {
     productId: requireString(record, "product_id"),
     productName: requireString(record, "product_name"),
-    productSku: requireString(record, "product_sku"),
+    productSku: nullableString(record, "product_sku"),
     stock: { currentQuantity: requireString(stock, "current_quantity"), lowStockThreshold: requireString(stock, "low_stock_threshold"), state: state as SmartInventoryStockState, reorderAttention: requireBoolean(stock, "reorder_attention") },
     salesObservation: { enabled: requireBoolean(sales, "enabled"), eligibleMonths: requireInteger(sales, "eligible_months"), completeWindow: requireBoolean(sales, "complete_window"), contextCode: salesContext as SmartInventorySalesContext, recordedSalesQuantity: nullableString(sales, "recorded_sales_quantity"), distinctSaleDates: nullableInteger(sales, "distinct_sale_dates"), averageRecordedQuantityPerDay: nullableString(sales, "average_recorded_quantity_per_day") },
     daysOfStock: { status: daysStatus as SmartInventoryProduct["daysOfStock"]["status"], unavailableReason: daysReason as SmartInventoryDaysUnavailableReason | null, estimatedDays: nullableString(days, "estimated_days"), estimateBasis: estimateBasis as SmartInventoryProduct["daysOfStock"]["estimateBasis"], basisSaleDates: nullableInteger(days, "basis_sale_dates") },
