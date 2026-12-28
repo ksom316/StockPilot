@@ -50,7 +50,7 @@ export async function fetchProducts(businessId: string): Promise<Product[]> {
       lowStockThreshold: row.low_stock_threshold_text,
       isActive: row.is_active,
       batchTracked: Boolean(row.batch_tracked),
-      discount: (() => { const discount = (row.product_discounts ?? [])[0]; return discount ? { id: discount.id, title: discount.title, discountType: discount.discount_type, discountValue: discount.discount_value_text, startsAt: discount.starts_at, endsAt: discount.ends_at, isActive: discount.is_active } : null })(),
+      discount: (() => { const embedded = row.product_discounts as unknown as { id: string; title: string; discount_type: "percentage" | "fixed"; discount_value_text: string; starts_at: string; ends_at: string | null; is_active: boolean } | { id: string; title: string; discount_type: "percentage" | "fixed"; discount_value_text: string; starts_at: string; ends_at: string | null; is_active: boolean }[] | null; const discount = Array.isArray(embedded) ? embedded[0] : embedded; return discount ? { id: discount.id, title: discount.title, discountType: discount.discount_type, discountValue: discount.discount_value_text, startsAt: discount.starts_at, endsAt: discount.ends_at, isActive: discount.is_active } : null })(),
       sellingUnits: (row.product_selling_units ?? []).map((unit) => ({ id: unit.id, unit: unit.unit, conversionQuantity: unit.conversion_quantity_text, sellingPrice: unit.selling_price_text })),
     }
   })
