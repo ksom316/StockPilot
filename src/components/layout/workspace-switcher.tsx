@@ -26,7 +26,7 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   }, [business?.id, businesses, user?.id])
 
   useEffect(() => {
-    if (!showHint || collapsed) { setHintPosition(null); return }
+    if (!showHint || collapsed) return
     const updatePosition = () => {
       const trigger = triggerRef.current
       if (!trigger || trigger.getClientRects().length === 0) { setHintPosition(null); return }
@@ -37,10 +37,11 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
         left: Math.min(Math.max(16, rect.left), window.innerWidth - width - 16),
       })
     }
-    updatePosition()
+    const frame = window.requestAnimationFrame(updatePosition)
     window.addEventListener("resize", updatePosition)
     window.addEventListener("scroll", updatePosition, true)
     return () => {
+      window.cancelAnimationFrame(frame)
       window.removeEventListener("resize", updatePosition)
       window.removeEventListener("scroll", updatePosition, true)
     }
