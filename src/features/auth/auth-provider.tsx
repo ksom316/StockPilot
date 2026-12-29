@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js"
 import { useCallback, useEffect, useMemo, useState, type PropsWithChildren } from "react"
 
 import { AuthContext, type AuthContextValue, type SignUpResult } from "@/features/auth/auth-context"
+import { BASIS_APP_URL } from "@/lib/app-url"
 import { supabase } from "@/lib/supabase"
 
 const configurationError = "Authentication is not configured. Add the local Supabase values to .env.local."
@@ -69,7 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       password,
       options: {
         data: { display_name: fullName },
-        emailRedirectTo: redirectTo ?? `${window.location.origin}/dashboard`,
+        emailRedirectTo: redirectTo ?? `${BASIS_APP_URL}/dashboard`,
       },
     })
 
@@ -92,7 +93,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!supabase) throw new Error(configurationError)
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${BASIS_APP_URL}/reset-password`,
     })
     if (error) throw error
   }, [])
