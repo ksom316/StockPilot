@@ -22,8 +22,12 @@ export function RequireAuth() {
   if (isLoading) return <RouteLoadingScreen message="Restoring your session…" />
   if (initializationError) return <AuthInitializationError message={initializationError} onRetry={retryInitialization} />
   if (!session) {
+    const requestedPath = `${location.pathname}${location.search}${location.hash}`
     const destination = location.pathname === "/team/accept" ? "/signup" : "/login"
-    return <Navigate replace state={{ from: location }} to={destination} />
+    const signupRedirect = location.pathname === "/team/accept"
+      ? `?redirectTo=${encodeURIComponent(requestedPath)}`
+      : ""
+    return <Navigate replace state={{ from: location }} to={`${destination}${signupRedirect}`} />
   }
 
   return <Outlet />
@@ -37,7 +41,11 @@ export function PublicOnly() {
   if (initializationError) return <AuthInitializationError message={initializationError} onRetry={retryInitialization} />
   if (session) {
     const destination = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
-    const to = destination?.pathname ? `${destination.pathname}${destination.search ?? ""}${destination.hash ?? ""}` : "/dashboard"
+    const redirectTo = new URLSearchParams(location.search).get("redirectTo")
+    const safeRedirect = redirectTo?.startsWith("/") && !redirectTo.startsWith("//") && !redirectTo.includes("\\")
+      ? redirectTo
+      : null
+    const to = safeRedirect ?? (destination?.pathname ? `${destination.pathname}${destination.search ?? ""}${destination.hash ?? ""}` : "/dashboard")
     return <Navigate replace to={to} />
   }
 
