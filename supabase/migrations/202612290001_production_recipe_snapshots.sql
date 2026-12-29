@@ -62,3 +62,21 @@ for each row execute function private.capture_production_recipe_snapshot();
 
 comment on column public.production_batches.recipe_snapshot is
   'Immutable standard recipe and ingredient measurement snapshot captured when this production batch is created. NULL means the batch predates snapshot tracking.';
+
+create or replace function private.prevent_production_recipe_snapshot_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $basis$
+begin
+  if old.recipe_snapshot is distinct from new.recipe_snapshot then
+    raise exception 'A production recipe snapshot cannot be changed'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$basis$;
+
+create trigger production_batches_recipe_snapshot_immutable
+before update of recipe_snapshot on public.production_batches
+for each row execute function private.prevent_production_recipe_snapshot_change();
