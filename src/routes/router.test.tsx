@@ -4,6 +4,20 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { useState } from "react"
 
+vi.mock("@/features/team/team-queries", () => ({
+  useMyTeamInvitations: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+  useInvitationInboxMutations: () => ({ accept: { mutateAsync: vi.fn(), isPending: false }, decline: { mutateAsync: vi.fn(), isPending: false } }),
+  useAcceptTeamInvitation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTeamAdministration: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),
+  useTeamMutations: () => ({
+    invite: { mutateAsync: vi.fn(), isPending: false },
+    sendEmail: { mutateAsync: vi.fn(), isPending: false },
+    revoke: { mutateAsync: vi.fn(), isPending: false },
+    changeRole: { mutateAsync: vi.fn(), isPending: false },
+    setActive: { mutateAsync: vi.fn(), isPending: false },
+  }),
+}))
+
 import { routes } from "@/routes/router"
 
 vi.mock("@/features/inventory/inventory-queries", () => ({
