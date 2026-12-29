@@ -40,8 +40,9 @@ export function LoginPage() {
     setIsSubmitting(true)
     try {
       await signIn(email.trim(), password)
-      const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
-      navigate(destination ?? "/dashboard", { replace: true })
+      const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
+      const destination = from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard"
+      navigate(destination, { replace: true })
     } catch (error) {
       setFormError(getAuthErrorMessage(error, "signin"))
     } finally {
