@@ -43,6 +43,13 @@ begin
   if position(v_old in v_def)=0 then raise exception 'Could not safely locate purchase record permission guard'; end if;
   execute replace(v_def,v_old,v_new);
 
+  v_sig := 'private.has_business_permission(uuid,text,uuid)'::regprocedure;
+  v_def := pg_get_functiondef(v_sig);
+  v_old := '''purchasing.view'',''purchasing.manage'',''finance.view''';
+  v_new := '''purchasing.view'',''purchasing.record'',''purchasing.manage'',''finance.view''';
+  if position(v_old in v_def)=0 then raise exception 'Could not safely locate effective permission validation'; end if;
+  execute replace(v_def,v_old,v_new);
+
   v_sig := 'public.get_team_member_permissions(uuid,uuid)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
   v_old := '(11,''purchasing.manage'',''Manage suppliers and purchases''),(12,''finance.view'',''View finances'')';
