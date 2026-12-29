@@ -13,13 +13,11 @@ export function TeamInvitationAcceptancePage() {
     () => searchParams.get("invitationId") ?? "",
   )
   const [error, setError] = useState("")
-  const [status, setStatus] = useState("")
   const mutation = useAcceptTeamInvitation()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError("")
-    setStatus("")
 
     if (!invitationId.trim()) {
       setError("Enter the invitation ID provided by your business administrator.")
@@ -87,14 +85,6 @@ export function TeamInvitationAcceptancePage() {
             role="alert"
           >
             {error}
-          </p>
-        )}
-        {status && (
-          <p
-            className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"
-            role="status"
-          >
-            {status}
           </p>
         )}
       </form>
