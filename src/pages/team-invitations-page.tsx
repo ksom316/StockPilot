@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
@@ -15,11 +15,11 @@ export function TeamInvitationsPage() {
   const mutations = useInvitationInboxMutations()
   const [acceptedBusinessIds, setAcceptedBusinessIds] = useState<string[]>([])
   const [error, setError] = useState("")
-  const [isFinishing, setIsFinishing] = useState(false)
+  const finishingRef = useRef(false)
 
   useEffect(() => {
-    if (invitations.isLoading || invitations.isError || invitations.data?.length || !acceptedBusinessIds.length || isFinishing) return
-    setIsFinishing(true)
+    if (invitations.isLoading || invitations.isError || invitations.data?.length || !acceptedBusinessIds.length || finishingRef.current) return
+    finishingRef.current = true
     void (async () => {
       try {
         await refresh()
@@ -27,10 +27,10 @@ export function TeamInvitationsPage() {
         navigate("/dashboard", { replace: true })
       } catch {
         setError("Your invitations were accepted, but we couldn't open the workspace. Refresh and try again.")
-        setIsFinishing(false)
+        finishingRef.current = false
       }
     })()
-  }, [acceptedBusinessIds, invitations.data, invitations.isError, invitations.isLoading, isFinishing, navigate, refresh, switchBusiness])
+  }, [acceptedBusinessIds, invitations.data, invitations.isError, invitations.isLoading, navigate, refresh, switchBusiness])
 
   const accept = async (invitationId: string, businessId: string) => {
     setError("")
@@ -51,7 +51,7 @@ export function TeamInvitationsPage() {
     }
   }
 
-  const busy = mutations.accept.isPending || mutations.decline.isPending || isFinishing
+  const busy = mutations.accept.isPending || mutations.decline.isPending || finishingRef.current
 
   return (
     <section aria-labelledby="team-invitations-heading" className="mx-auto max-w-3xl space-y-6">
