@@ -56,7 +56,7 @@ begin
     when p_permission_key like 'purchasing.%' then 'purchasing'
     when p_permission_key like 'finance.%' then 'expenses'
     when p_permission_key = 'team.manage' then 'team'
-    when p_permission_key = 'analytics.view' then 'ai_analyst'
+    when p_permission_key = 'analytics.view' then 'analytics'
     else null end;
   if v_module is not null and not exists (
     select 1 from public.business_modules module
