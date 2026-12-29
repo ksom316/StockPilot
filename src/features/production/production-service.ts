@@ -101,7 +101,7 @@ export async function fetchProductionHistory(businessId: string, page: number, p
   const recipeIds = (recipeRows ?? []).map((r: any) => r.id)
   if (!recipeIds.length) return { items: [], total: 0 }
   let batchQuery = db.from("production_batches")
-    .select("id, recipe_id, portions_produced, total_portions_produced, wasted_portions, notes, produced_at", { count: "exact" })
+    .select("id, recipe_id, portions_produced, total_portions_produced, wasted_portions, recipe_snapshot, notes, produced_at", { count: "exact" })
     .eq("business_id", businessId).in("recipe_id", recipeIds)
   if (sort === "most-made" || sort === "least-made") batchQuery = batchQuery.order("total_portions_produced", { ascending: sort === "least-made" }).order("produced_at", { ascending: false })
   else batchQuery = batchQuery.order("produced_at", { ascending: sort === "oldest" })
@@ -121,15 +121,39 @@ export async function fetchProductionHistory(businessId: string, page: number, p
   const recipeMap = new Map<string, string>((recipeRows ?? []).map((r: any) => [r.id, r.product_id]))
   const productMap = new Map<string, string>((finishedRows ?? []).map((p: any) => [p.id, p.name]))
   const materialMap = new Map<string, any>((ingredientRows ?? []).map((p: any) => [p.id, p]))
-  return { total: count ?? 0, items: batches.map((batch: any) => ({
-    id: batch.id, productName: productMap.get(recipeMap.get(batch.recipe_id) ?? "") ?? "Finished product",
-    portionsProduced: String(batch.portions_produced), totalPortionsProduced: String(batch.total_portions_produced ?? batch.portions_produced),
-    wastedPortions: String(batch.wasted_portions ?? 0), notes: batch.notes, producedAt: batch.produced_at,
-    ingredients: (usedRows ?? []).filter((i: any) => i.batch_id === batch.id).flatMap((i: any) => {
-      const p = materialMap.get(i.ingredient_product_id)
-      return p ? [{ name: p.name, quantityUsed: String(i.quantity_used), baseUnit: p.base_unit, measuredQuantity: i.measured_quantity == null ? null : String(i.measured_quantity), measurementUnit: i.measurement_unit, measurementAccuracy: i.measurement_accuracy ?? "exact" }] : []
-    })
-  })) }
+  return { total: count ?? 0, items: batches.map((batch: any) => {
+    const actualRows = (usedRows ?? []).filter((i: any) => i.batch_id === batch.id)
+    const snapshotIngredients = Array.isArray(batch.recipe_snapshot?.ingredients) ? batch.recipe_snapshot.ingredients : []
+    const actualByProduct = new Map(actualRows.map((item: any) => [item.ingredient_product_id, item]))
+    const snapshotByProduct = new Map(snapshotIngredients.map((item: any) => [item.ingredientProductId, item]))
+    const ingredientIdsForBatch = [...new Set([...actualByProduct.keys(), ...snapshotByProduct.keys()])]
+    return {
+      id: batch.id, productName: batch.recipe_snapshot?.productName ?? productMap.get(recipeMap.get(batch.recipe_id) ?? "") ?? "Finished product",
+      portionsProduced: String(batch.portions_produced), totalPortionsProduced: String(batch.total_portions_produced ?? batch.portions_produced),
+      wastedPortions: String(batch.wasted_portions ?? 0), notes: batch.notes, producedAt: batch.produced_at,
+      recipeSnapshotAvailable: Boolean(batch.recipe_snapshot),
+      ingredients: ingredientIdsForBatch.flatMap((ingredientId: string) => {
+        const actual = actualByProduct.get(ingredientId) as any
+        const standard = snapshotByProduct.get(ingredientId) as any
+        const product = materialMap.get(ingredientId)
+        const name = standard?.ingredientName ?? product?.name
+        const baseUnit = standard?.baseUnit ?? product?.base_unit
+        if (!name || !baseUnit) return []
+        const expected = standard
+          ? Number(standard.quantityPerServing) * Number(standard.baseUnitsPerRecipeUnit ?? 1) * Number(batch.total_portions_produced ?? batch.portions_produced)
+          : null
+        const used = actual ? Number(actual.quantity_used) : 0
+        return [{
+          name, quantityUsed: String(used), baseUnit,
+          expectedQuantity: expected == null ? null : String(expected),
+          variance: expected == null ? null : String(used - expected),
+          measuredQuantity: actual?.measured_quantity == null ? null : String(actual.measured_quantity),
+          measurementUnit: actual?.measurement_unit ?? null,
+          measurementAccuracy: actual?.measurement_accuracy ?? "exact",
+        }]
+      })
+    }
+  }) }
 }
 
 
