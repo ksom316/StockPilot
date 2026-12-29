@@ -51,7 +51,7 @@ function PermissionEditor({ businessId, userId, memberName, callerRole, data }: 
   }, onError: (error) => setMessage(error instanceof Error ? error.message : "Permissions could not be saved.") })
   return <div className="space-y-3">
     <div className="grid gap-2 sm:grid-cols-2">
-      {data.permissions.filter((item) => item.key !== "team.manage").map((item) => {
+      {data.permissions.filter((item) => callerRole === "owner" || item.key !== "team.manage").map((item) => {
         const canEdit = callerRole === "owner" || item.managerDelegatable
         return <label key={item.key} className={`flex items-start gap-2 rounded-md border border-border p-2 text-sm ${canEdit ? "" : "opacity-60"}`}>
           <input className={inputClass} checked={draft[item.key] ?? item.allowed} disabled={!canEdit || save.isPending} onChange={(event) => { setDraft((current) => ({ ...current, [item.key]: event.target.checked })); setResetKeys((current) => current.filter((key) => key !== item.key)); setMessage("") }} type="checkbox" />
