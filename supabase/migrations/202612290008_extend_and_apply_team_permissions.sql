@@ -3,7 +3,7 @@ alter table public.team_member_permission_overrides drop constraint team_member_
 alter table public.team_member_permission_overrides add constraint team_member_permission_key_check check (permission_key in (
   'products.view','products.manage','inventory.view','inventory.adjust',
   'sales.view','sales.record','customers.view','customers.create','customers.manage',
-  'purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view','team.manage'
+  'purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view','team.manage'
 ));
 alter table public.team_manager_delegatable_permissions drop constraint team_manager_delegatable_key_check;
 alter table public.team_manager_delegatable_permissions add constraint team_manager_delegatable_key_check check (permission_key in (
@@ -47,7 +47,7 @@ begin
   if p_permission_key not in (
     'products.view','products.manage','inventory.view','inventory.adjust',
     'sales.view','sales.record','customers.view','customers.create','customers.manage',
-    'purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view','team.manage'
+    'purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view','team.manage'
   ) then return false; end if;
   if v_role = 'owner' then return true; end if;
   v_module := case
@@ -93,7 +93,7 @@ begin
     (9,'customers.manage','Edit and deactivate customers'),
     (10,'purchasing.view','View purchasing'),(11,'purchasing.manage','Manage suppliers and purchases'),
     (12,'finance.view','View finances'),(13,'finance.manage','Manage expenses'),
-    (14,'analytics.view','View analytics'),(15,'team.manage','Manage team')
+    (14,'analytics.view','View analytics'),(15,'ai_analyst.view','Use AI Analyst'),(16,'team.manage','Manage team')
   ) keys(sort_order,permission_key,label)
   left join public.team_member_permission_overrides override on override.business_id=p_business_id
     and override.user_id=p_user_id and override.permission_key=keys.permission_key;
@@ -161,7 +161,7 @@ begin
   loop
     v_def := pg_get_functiondef(v_sig);
     v_old := 'if v_role not in (''owner'', ''manager'') then';
-    v_new := 'if not private.has_business_permission(p_business_id, ''analytics.view'') then';
+    v_new := 'if not private.has_business_permission(p_business_id, ''ai_analyst.view'') then';
     if position(v_old in v_def)>0 then execute replace(v_def,v_old,v_new); end if;
   end loop;
 end;
