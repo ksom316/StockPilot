@@ -8,8 +8,8 @@ begin
   execute replace(v_def,v_old,v_new);
 
   v_def := pg_get_functiondef('public.set_team_member_permissions(uuid,uuid,jsonb)'::regprocedure);
-  v_old := '''finance.view'',''finance.manage'',''analytics.view''';
-  v_new := '''finance.view'',''finance.manage'',''analytics.view'',''team.manage''';
+  v_old := '''ai_analyst.view''';
+  v_new := '''ai_analyst.view'',''team.manage''';
   if position(v_old in v_def)=0 then raise exception 'Could not safely locate Team permission key validation'; end if;
   v_def := replace(v_def,v_old,v_new);
   v_old := '    if v_actor=''manager'' and not exists(select 1 from public.team_manager_delegatable_permissions d where d.business_id=p_business_id and d.permission_key=v_item.key and d.enabled) then';
