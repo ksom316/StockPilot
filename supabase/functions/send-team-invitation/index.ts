@@ -45,7 +45,7 @@ Deno.serve(async (request) => {
 
     stage = "authentication_header"
     const authorization = request.headers.get("Authorization") ?? ""
-    const match = authorization.match(/^Bearer\\s+([^\\s]+)$/i)
+    const match = authorization.match(/^Bearer\s+([^\s]+)$/i)
     if (!match || !supabaseUrl || !anonKey) {
       return Response.json({ error: "Sign in before sending an invitation." }, { status: 401, headers: cors })
     }
@@ -77,7 +77,7 @@ Deno.serve(async (request) => {
     stage = "create_supabase_client"
     const client = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${match[1]}` } },
+      global: { headers: { Authorization: "Bearer " + match[1] } },
     })
 
     stage = "verify_user"
@@ -137,8 +137,8 @@ Deno.serve(async (request) => {
 
     stage = "read_emailjs_response"
     const providerBody = (await emailResponse.text())
-      .replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g, "[email]")
-      .replace(/[\\r\\n\\t]+/g, " ")
+      .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[email]")
+      .replace(/[\r\n\t]+/g, " ")
       .slice(0, 300)
     if (!emailResponse.ok) {
       console.error("EmailJS rejected invitation email", {
