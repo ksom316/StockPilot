@@ -64,8 +64,8 @@ export async function deleteRecipe(recipeId: string) {
   if (error) throw new Error(error.message.includes("Only an owner or manager") ? "Only an owner or manager can delete recipes." : `Recipe deletion failed: ${error.message}`)
 }
 
-export async function recordProduction(recipeId: string, totalPortions: string, wastedPortions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
-  const { error } = await client().rpc("record_production_with_waste", { p_recipe_id: recipeId, p_total_portions: totalPortions, p_wasted_portions: wastedPortions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
+export async function recordProduction(recipeId: string, expectedPortions: string, totalPortions: string, wastedPortions: string, ingredients: Array<{ ingredient_product_id: string; quantity_used: string; measured_quantity: string; measurement_unit: string; measurement_accuracy: "exact" | "estimated" }>, notes: string, requestId: string) {
+  const { error } = await client().rpc("record_production_with_waste", { p_recipe_id: recipeId, p_expected_portions: expectedPortions, p_total_portions: totalPortions, p_wasted_portions: wastedPortions, p_ingredients: ingredients, p_notes: notes || null, p_request_id: requestId })
   if (error) throw new Error(error.message.includes("Insufficient ingredient stock") ? "There isn't enough ingredient stock for this cooking session." : "We couldn't record this cooking session. Check the quantities and try again.")
 }
 
@@ -101,7 +101,7 @@ export async function fetchProductionHistory(businessId: string, page: number, p
   const recipeIds = (recipeRows ?? []).map((r: any) => r.id)
   if (!recipeIds.length) return { items: [], total: 0 }
   let batchQuery = db.from("production_batches")
-    .select("id, recipe_id, portions_produced, total_portions_produced, wasted_portions, recipe_snapshot, notes, produced_at", { count: "exact" })
+    .select("id, recipe_id, portions_produced, total_portions_produced, wasted_portions, expected_portions, recipe_snapshot, notes, produced_at", { count: "exact" })
     .eq("business_id", businessId).in("recipe_id", recipeIds)
   if (sort === "most-made" || sort === "least-made") batchQuery = batchQuery.order("total_portions_produced", { ascending: sort === "least-made" }).order("produced_at", { ascending: false })
   else batchQuery = batchQuery.order("produced_at", { ascending: sort === "oldest" })
@@ -130,6 +130,7 @@ export async function fetchProductionHistory(businessId: string, page: number, p
     return {
       id: batch.id, productName: batch.recipe_snapshot?.productName ?? productMap.get(recipeMap.get(batch.recipe_id) ?? "") ?? "Finished product",
       portionsProduced: String(batch.portions_produced), totalPortionsProduced: String(batch.total_portions_produced ?? batch.portions_produced),
+      expectedPortions: batch.expected_portions == null ? null : String(batch.expected_portions),
       wastedPortions: String(batch.wasted_portions ?? 0), notes: batch.notes, producedAt: batch.produced_at,
       recipeSnapshotAvailable: Boolean(batch.recipe_snapshot),
       ingredients: ingredientIdsForBatch.flatMap((ingredientId: string) => {
