@@ -41,7 +41,22 @@ export function createTeamInvitation(businessId: string, email: string, role: Ex
 export async function sendTeamInvitationEmail(businessId: string, invitationId: string) {
   if (!supabase) throw new TeamDataError("Team administration is not configured.")
   const { error } = await supabase.functions.invoke("send-team-invitation", { body: { businessId, invitationId } })
-  if (error) throw new TeamDataError("The invitation was created, but its email could not be sent. Check the EmailJS setup and try again.")
+  if (error) {
+    let message = "The invitation was created, but its email could not be sent. Check the EmailJS setup and try again."
+    if (error.context instanceof Response) {
+      try {
+        const payload: unknown = await error.context.clone().json()
+        if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
+          const detail = "providerMessage" in payload && typeof payload.providerMessage === "string" ? payload.providerMessage : ""
+          const status = "providerStatus" in payload && typeof payload.providerStatus === "number" ? payload.providerStatus : null
+          message = [payload.error, status === null ? "" : `EmailJS status: ${status}.`, detail].filter(Boolean).join(" ")
+        }
+      } catch {
+        // Keep the safe fallback when the function response is not JSON.
+      }
+    }
+    throw new TeamDataError(message)
+  }
 }
 export function revokeTeamInvitation(businessId: string, invitationId: string) { return rpc("revoke_team_invitation", { p_business_id: businessId, p_invitation_id: invitationId }, (value) => record(value, "revocation result")) }
 export function changeTeamMemberRole(businessId: string, membershipId: string, role: Exclude<TeamRole, "owner">) { return rpc("change_team_member_role", { p_business_id: businessId, p_membership_id: membershipId, p_role: role }, (value) => record(value, "role result")) }
