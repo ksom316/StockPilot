@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
 
 type Permission = { key: string; label: string; defaultAllowed: boolean; allowed: boolean; overridden: boolean; managerDelegatable: boolean }
 type PermissionResult = { permissions: Permission[]; delegatableKeys: string[] }
-const permissionKeys = ["products.view","products.manage","inventory.view","inventory.adjust","sales.view","sales.record","customers.view","customers.create","customers.manage","purchasing.view","purchasing.record","purchasing.manage","finance.view","finance.manage","analytics.view"]
+const permissionKeys = ["products.view","products.manage","inventory.view","inventory.adjust","sales.view","sales.record","customers.view","customers.create","customers.manage","purchasing.view","purchasing.record","purchasing.manage","finance.view","finance.manage","analytics.view","ai_analyst.view"]
 const inputClass = "size-4 rounded border-border accent-primary"
+const permissionLabels: Record<string, string> = { "products.view": "View products", "products.manage": "Manage products", "inventory.view": "View stock", "inventory.adjust": "Adjust stock", "sales.view": "View sales", "sales.record": "Record sales", "customers.view": "View customers", "customers.create": "Add customers", "customers.manage": "Manage customers", "purchasing.view": "View purchasing", "purchasing.record": "Record purchases", "purchasing.manage": "Manage suppliers and purchasing", "finance.view": "View finances", "finance.manage": "Manage expenses", "analytics.view": "View analytics", "ai_analyst.view": "Use AI Analyst" }
 
 async function loadPermissions(businessId: string, userId: string): Promise<PermissionResult> {
   if (!supabase) throw new Error("Team permissions are not configured.")
@@ -33,6 +34,7 @@ function PermissionEditor({ businessId, userId, memberName, callerRole, data }: 
   const client = useQueryClient()
   const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(data.permissions.map((item) => [item.key, item.allowed])))
   const [resetKeys, setResetKeys] = useState<string[]>([])
+  useEffect(() => { setDraft(Object.fromEntries(data.permissions.map((item) => [item.key, item.allowed]))); setResetKeys([]) }, [data])
   const [message, setMessage] = useState("")
   const changed = useMemo(() => data.permissions.some((item) => resetKeys.includes(item.key) || draft[item.key] !== item.allowed), [data.permissions, draft, resetKeys])
   const save = useMutation({ mutationFn: async () => {
@@ -86,6 +88,7 @@ export function TeamManagerDelegation({ businessId }: { businessId: string }) {
 function DelegationEditor({ businessId, initialKeys }: { businessId: string; initialKeys: string[] }) {
   const client = useQueryClient()
   const [selected, setSelected] = useState<string[]>(() => initialKeys)
+  useEffect(() => setSelected(initialKeys), [initialKeys])
   const [message, setMessage] = useState("")
   const save = useMutation({ mutationFn: async () => {
     if (!supabase) throw new Error("Team permissions are not configured.")
@@ -101,7 +104,7 @@ function DelegationEditor({ businessId, initialKeys }: { businessId: string; ini
     <div className="grid gap-2 sm:grid-cols-2">
       {permissionKeys.map((key) => <label key={key} className="flex items-center gap-2 rounded-md border border-border p-2 text-sm">
         <input className={inputClass} checked={selected.includes(key)} disabled={save.isPending} onChange={(event) => setSelected((current) => event.target.checked ? [...current, key] : current.filter((item) => item !== key))} type="checkbox" />
-        {key.replace(".", " · ")}
+        {permissionLabels[key] ?? key}
       </label>)}
     </div>
     <div className="flex items-center gap-2"><Button disabled={save.isPending || same} onClick={() => save.mutate()} size="sm">{save.isPending ? "Saving…" : "Save delegation"}</Button>{message && <span className="text-xs text-muted-foreground" role="status">{message}</span>}</div>
