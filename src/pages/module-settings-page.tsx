@@ -1,5 +1,5 @@
 import { Check, PackageCheck } from "lucide-react"
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
 
 import { useBusiness } from "@/features/business/business-context"
@@ -54,7 +54,7 @@ export function ModuleSettingsPage() {
   }
 
 
-  const submitPasswordChange = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submitPasswordChange = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setPasswordError("")
     setPasswordStatus("")
