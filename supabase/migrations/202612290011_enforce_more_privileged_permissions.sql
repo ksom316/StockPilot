@@ -17,13 +17,6 @@ begin
   if position(v_old in v_def)=0 then raise exception 'Could not safely locate analytics workspace module guard'; end if;
   execute replace(v_def,v_old,v_new);
 
-  v_sig := 'public.get_business_overview(uuid,date,date)'::regprocedure;
-  v_def := pg_get_functiondef(v_sig);
-  v_old := '  if v_role is null then' || chr(10) || '    raise exception ''Business is unavailable'' using errcode = ''42501'';' || chr(10) || '  end if;';
-  v_new := v_old || chr(10) || '  if not private.has_business_permission(p_business_id, ''analytics.view'') then raise exception ''Analytics access is required'' using errcode = ''42501''; end if;';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate business overview membership guard'; end if;
-  execute replace(v_def,v_old,v_new);
-
   -- Customer activity is a read permission, separate from customer creation.
   v_sig := 'public.get_customer_activity(uuid,uuid)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
