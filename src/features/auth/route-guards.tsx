@@ -31,7 +31,7 @@ export function PublicOnly() {
 
   if (isLoading) return <RouteLoadingScreen message="Restoring your session…" />
   if (initializationError) return <AuthInitializationError message={initializationError} onRetry={retryInitialization} />
-  if (session) return <Navigate replace to="/dashboard" />
+  if (session) {\n    const destination = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from\n    const to = destination?.pathname ? `${destination.pathname}${destination.search ?? ""}${destination.hash ?? ""}` : "/dashboard"\n    return <Navigate replace to={to} />\n  }
 
   return <Outlet />
 }
