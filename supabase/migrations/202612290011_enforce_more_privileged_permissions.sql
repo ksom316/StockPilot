@@ -29,7 +29,7 @@ begin
   v_sig := 'public.get_report(uuid,text,date,date,integer,integer)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
   v_old := '  if v_role is null then raise exception ''Business is unavailable'' using errcode = ''42501''; end if;';
-  v_new := v_old || chr(10) || '  if not case p_report_type when ''inventory'' then private.has_business_permission(p_business_id, ''inventory.view'') when ''inventory_movements'' then private.has_business_permission(p_business_id, ''inventory.view'') when ''sales'' then private.has_business_permission(p_business_id, ''sales.view'') when ''purchasing'' then private.has_business_permission(p_business_id, ''purchasing.view'') when ''expenses'' then private.has_business_permission(p_business_id, ''finance.view'') else false end then raise exception ''This report is not available for your permissions'' using errcode = ''42501''; end if;';
+  v_new := v_old || chr(10) || '  if not (case p_report_type when ''inventory'' then private.has_business_permission(p_business_id, ''inventory.view'') when ''inventory_movements'' then private.has_business_permission(p_business_id, ''inventory.view'') when ''sales'' then private.has_business_permission(p_business_id, ''sales.view'') when ''purchasing'' then private.has_business_permission(p_business_id, ''purchasing.view'') when ''expenses'' then private.has_business_permission(p_business_id, ''finance.view'') else false end) then raise exception ''This report is not available for your permissions'' using errcode = ''42501''; end if;';
   if position(v_old in v_def)=0 then raise exception 'Could not safely locate report membership guard'; end if;
   execute replace(v_def,v_old,v_new);
 
