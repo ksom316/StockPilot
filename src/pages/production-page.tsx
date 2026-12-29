@@ -9,11 +9,11 @@ function recipeUnitOptions(baseUnit:string){
  if(unit==="ml")return ["ml","L","tablespoon","teaspoon"]
  if(unit==="unit")return ["unit","piece"]
  if(unit==="piece")return ["piece","unit"]
- return [baseUnit]
+ return [baseUnit,"piece"]
 }
 function standardRecipeFactor(baseUnit:string,recipeUnit:string):string|null{
  const base=baseUnit.trim().toLowerCase(),unit=recipeUnit.trim().toLowerCase()
- if(base===unit||(base==="unit"&&unit==="piece")||(base==="piece"&&unit==="unit"))return "1"
+ if(base===unit)return "1"
  if(base==="kg"&&unit==="g")return "0.001"
  if(base==="g"&&unit==="kg")return "1000"
  if(base==="l"&&unit==="ml")return "0.001"
@@ -58,11 +58,12 @@ export function ProductionPage(){
  </label>
 
  {standardRecipeFactor(p.baseUnit,measurements[p.id]?.unit??p.baseUnit)===null&&<div className="space-y-2 rounded-md bg-muted/40 p-3">
-  <label className="block space-y-1 text-xs font-medium">{(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="kg"?"Average weight of 1 piece (in kg)":(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="g"?"Average weight of 1 piece (in g)":"How much inventory stock should Basis deduct for 1 "+(measurements[p.id]?.unit??p.baseUnit)+"?"}
+  <label className="block space-y-1 text-xs font-medium">{(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="kg"?"Average weight of 1 piece (in kg)":(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="g"?"Average weight of 1 piece (in g)": "Inventory units used by 1 "+(measurements[p.id]?.unit??p.baseUnit)+"?"}
    <input aria-label={p.name+" conversion"} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" inputMode="decimal" min="0.000001" placeholder={p.baseUnit.trim().toLowerCase()==="kg"?"e.g. 0.25":p.baseUnit.trim().toLowerCase()==="g"?"e.g. 250":"Enter the amount"} step="any" value={measurements[p.id]?.factor??""} onChange={e=>setMeasurements(v=>({...v,[p.id]:{unit:v[p.id]?.unit??p.baseUnit,factor:cleanDecimalInput(e.target.value),accuracy:v[p.id]?.accuracy??"estimated"}}))}/>
   </label>
   {(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="kg"&&<div className="space-y-1 text-xs text-muted-foreground"><p>Example: if one chicken wing weighs 250 g, enter 0.25 kg. If you use 2 wings, Basis deducts 0.5 kg from inventory.</p><p>Weigh a few pieces and divide their total weight by the number of pieces to get a better average.</p></div>}
   {(measurements[p.id]?.unit??p.baseUnit)==="piece"&&p.baseUnit.trim().toLowerCase()==="g"&&<p className="text-xs text-muted-foreground">Example: if one chicken wing weighs 250 g, enter 250. Basis multiplies this by the number of pieces used.</p>}
+  {(measurements[p.id]?.unit??p.baseUnit)==="piece"&&!["kg","g"].includes(p.baseUnit.trim().toLowerCase())&&<p className="text-xs text-muted-foreground">Set the amount of inventory stock represented by one piece. For example, if one pack contains 10 pieces and inventory is tracked in packs, enter 0.1. If sizes vary, use the average conversion and enter the actual measured stock amount for each production session.</p>}
   <select aria-label={p.name+" conversion accuracy"} className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm" value={measurements[p.id]?.accuracy??"estimated"} onChange={e=>setMeasurements(v=>({...v,[p.id]:{unit:v[p.id]?.unit??p.baseUnit,factor:v[p.id]?.factor??"",accuracy:e.target.value as "exact"|"estimated"}}))}>
    <option value="exact">I know the exact amount</option><option value="estimated">This is an estimate</option>
   </select>
