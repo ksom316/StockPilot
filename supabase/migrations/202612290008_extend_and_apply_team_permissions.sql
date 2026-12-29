@@ -57,6 +57,7 @@ begin
     when p_permission_key like 'finance.%' then 'expenses'
     when p_permission_key = 'team.manage' then 'team'
     when p_permission_key = 'analytics.view' then 'analytics'
+    when p_permission_key = 'ai_analyst.view' then 'ai_analyst'
     else null end;
   if v_module is not null and not exists (
     select 1 from public.business_modules module
@@ -112,7 +113,7 @@ begin
   if v_target is null or v_target='owner' or p_user_id=(select auth.uid()) then raise exception 'This team member cannot be changed' using errcode='42501'; end if;
   if v_actor='manager' and v_target not in ('employee','cashier') then raise exception 'Managers may change permissions only for employees and cashiers' using errcode='42501'; end if;
   for v_item in select key,value from jsonb_each(p_permissions) loop
-    if v_item.key not in ('products.view','products.manage','inventory.view','inventory.adjust','sales.view','sales.record','customers.view','customers.create','customers.manage','purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view')
+    if v_item.key not in ('products.view','products.manage','inventory.view','inventory.adjust','sales.view','sales.record','customers.view','customers.create','customers.manage','purchasing.view','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view')
       or jsonb_typeof(v_item.value)<>'boolean' then raise exception 'An invalid permission was supplied' using errcode='22023'; end if;
     if v_actor='manager' and not exists(select 1 from public.team_manager_delegatable_permissions d where d.business_id=p_business_id and d.permission_key=v_item.key and d.enabled) then
       raise exception 'The owner has not authorised you to change this permission' using errcode='42501'; end if;
