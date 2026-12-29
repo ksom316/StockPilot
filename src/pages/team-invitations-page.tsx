@@ -51,7 +51,7 @@ export function TeamInvitationsPage() {
     }
   }
 
-  const busy = mutations.accept.isPending || mutations.decline.isPending || finishingRef.current
+  const busy = mutations.accept.isPending || mutations.decline.isPending
 
   return (
     <section aria-labelledby="team-invitations-heading" className="mx-auto max-w-3xl space-y-6">
