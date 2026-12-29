@@ -61,7 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [retryAttempt])
 
-  const signUp = useCallback(async (fullName: string, email: string, password: string): Promise<SignUpResult> => {
+  const signUp = useCallback(async (fullName: string, email: string, password: string, redirectTo?: string): Promise<SignUpResult> => {
     if (!supabase) throw new Error(configurationError)
 
     const { data, error } = await supabase.auth.signUp({
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       password,
       options: {
         data: { display_name: fullName },
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: redirectTo ?? `${window.location.origin}/dashboard`,
       },
     })
 
@@ -104,6 +104,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (error) throw error
   }, [])
 
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    if (!supabase) throw new Error(configurationError)
+    const email = session?.user.email
+    if (!email) throw new Error("Your account email is unavailable. Sign in again and retry.")
+    const { error: verificationError } = await supabase.auth.signInWithPassword({ email, password: currentPassword })
+    if (verificationError) throw new Error("Your current password is incorrect.")
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) throw error
+  }, [session?.user.email])
+
   const signOut = useCallback(async () => {
     if (!supabase) throw new Error(configurationError)
 
@@ -118,8 +128,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user: session?.user ?? null, session, isLoading, initializationError, retryInitialization, signUp, signIn, requestPasswordReset, updatePassword, signOut }),
-    [initializationError, isLoading, requestPasswordReset, retryInitialization, session, signIn, signOut, signUp, updatePassword],
+    () => ({ user: session?.user ?? null, session, isLoading, initializationError, retryInitialization, signUp, signIn, requestPasswordReset, updatePassword, changePassword, signOut }),
+    [changePassword, initializationError, isLoading, requestPasswordReset, retryInitialization, session, signIn, signOut, signUp, updatePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
