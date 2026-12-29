@@ -74,7 +74,9 @@ begin
   if position('purchasing.record' in v_def)=0 then
     v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
   end if;
-  if position('ai_analyst.view' in v_def)=0 then v_def := replace(v_def, '''analytics.view''', '''analytics.view'',''ai_analyst.view'''); end if;
+  if position('ai_analyst.view' in v_def)=0 then
+    v_def := regexp_replace(v_def, '''finance.view'',''finance.manage''', '''finance.view'',''finance.manage'',''analytics.view'',''ai_analyst.view''');
+  end if;
   if position('purchasing.record' in v_def)=0 or position('ai_analyst.view' in v_def)=0 then raise exception 'Could not safely extend manager delegation validation'; end if;
   execute v_def;
 
