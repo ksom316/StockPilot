@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useBusiness } from "@/features/business/business-context"
-import { acceptTeamInvitation, changeTeamMemberRole, createTeamInvitation, fetchTeamAdministration, revokeTeamInvitation, setTeamMemberActive } from "./team-service"
+import { acceptTeamInvitation, changeTeamMemberRole, createTeamInvitation, fetchTeamAdministration, revokeTeamInvitation, sendTeamInvitationEmail, setTeamMemberActive } from "./team-service"
 import type { TeamRole } from "./team-types"
 
 export const teamKeys = { administration: (businessId: string) => ["team-administration", businessId] as const }
@@ -17,6 +17,7 @@ export function useTeamMutations() {
   const invalidate = () => client.invalidateQueries({ queryKey: teamKeys.administration(businessId) })
   return {
     invite: useMutation({ mutationFn: ({ email, role }: { email: string; role: Exclude<TeamRole, "owner"> }) => createTeamInvitation(businessId, email, role), onSuccess: invalidate }),
+    sendEmail: useMutation({ mutationFn: ({ invitationId }: { invitationId: string }) => sendTeamInvitationEmail(businessId, invitationId) }),
     revoke: useMutation({ mutationFn: (invitationId: string) => revokeTeamInvitation(businessId, invitationId), onSuccess: invalidate }),
     changeRole: useMutation({ mutationFn: ({ membershipId, role }: { membershipId: string; role: Exclude<TeamRole, "owner"> }) => changeTeamMemberRole(businessId, membershipId, role), onSuccess: invalidate }),
     setActive: useMutation({ mutationFn: ({ membershipId, active }: { membershipId: string; active: boolean }) => setTeamMemberActive(businessId, membershipId, active), onSuccess: invalidate }),
