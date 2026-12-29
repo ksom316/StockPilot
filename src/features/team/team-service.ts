@@ -84,6 +84,42 @@ export function parseAcceptedTeamInvitation(value: unknown): AcceptedTeamInvitat
   }
 }
 
+export interface MyTeamInvitation {
+  invitationId: string
+  businessId: string
+  businessName: string
+  role: Exclude<TeamRole, "owner">
+  invitedByName: string
+  createdAt: string
+  expiresAt: string
+}
+
+function parseMyInvitations(value: unknown): MyTeamInvitation[] {
+  if (!Array.isArray(value)) throw new TeamDataError("Team returned an invalid invitation list.")
+  return value.map((entry) => {
+    const item = record(entry, "invitation")
+    const role = stringValue(item.role, "invitation.role")
+    if (!roles.has(role as TeamRole) || role === "owner") throw new TeamDataError("Team returned an invalid invitation role.")
+    return {
+      invitationId: stringValue(item.invitationId, "invitationId"),
+      businessId: stringValue(item.businessId, "businessId"),
+      businessName: stringValue(item.businessName, "businessName"),
+      role: role as Exclude<TeamRole, "owner">,
+      invitedByName: stringValue(item.invitedByName, "invitedByName"),
+      createdAt: stringValue(item.createdAt, "createdAt"),
+      expiresAt: stringValue(item.expiresAt, "expiresAt"),
+    }
+  })
+}
+
+export function fetchMyTeamInvitations() {
+  return rpc("get_my_team_invitations", {}, parseMyInvitations)
+}
+
+export function declineTeamInvitation(invitationId: string) {
+  return rpc("decline_team_invitation", { p_invitation_id: invitationId }, (value) => record(value, "decline result"))
+}
+
 export function acceptTeamInvitation(invitationId: string) {
   return rpc("accept_team_invitation", { p_invitation_id: invitationId }, parseAcceptedTeamInvitation)
 }
