@@ -52,7 +52,7 @@ export function LoginPage() {
   return (
     <AuthCard
       description="Welcome back. Sign in to continue to your workspace."
-      footer={<>New to Basis? <Link className="font-medium text-primary hover:underline" to="/signup">Create an account</Link></>}
+      footer={<>New to Basis? <Link className="font-medium text-primary hover:underline" state={location.state} to="/signup">Create an account</Link></>}
       title="Sign in to Basis"
     >
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
