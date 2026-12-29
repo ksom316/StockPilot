@@ -3,7 +3,7 @@ alter table public.team_member_permission_overrides drop constraint team_member_
 alter table public.team_member_permission_overrides add constraint team_member_permission_key_check check (permission_key in (
   'products.view','products.manage','inventory.view','inventory.adjust',
   'sales.view','sales.record','customers.view','customers.create','customers.manage',
-  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view','ai_analyst.view','team.manage'
+  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view','team.manage'
 ));
 alter table public.team_manager_delegatable_permissions drop constraint team_manager_delegatable_key_check;
 alter table public.team_manager_delegatable_permissions add constraint team_manager_delegatable_key_check check (permission_key in (
@@ -65,7 +65,8 @@ begin
   if position('purchasing.record' in v_def)=0 then
     v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
   end if;
-  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend member permission validation'; end if;
+  if position('ai_analyst.view' in v_def)=0 then v_def := replace(v_def, '''analytics.view''', '''analytics.view'',''ai_analyst.view'''); end if;
+  if position('purchasing.record' in v_def)=0 or position('ai_analyst.view' in v_def)=0 then raise exception 'Could not safely extend member permission validation'; end if;
   execute v_def;
 
   v_sig := 'public.set_manager_delegatable_permissions(uuid,text[])'::regprocedure;
@@ -73,7 +74,8 @@ begin
   if position('purchasing.record' in v_def)=0 then
     v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
   end if;
-  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend manager delegation validation'; end if;
+  if position('ai_analyst.view' in v_def)=0 then v_def := replace(v_def, '''analytics.view''', '''analytics.view'',''ai_analyst.view'''); end if;
+  if position('purchasing.record' in v_def)=0 or position('ai_analyst.view' in v_def)=0 then raise exception 'Could not safely extend manager delegation validation'; end if;
   execute v_def;
 
   v_sig := 'public.record_purchase(jsonb,uuid,uuid,text)'::regprocedure;
