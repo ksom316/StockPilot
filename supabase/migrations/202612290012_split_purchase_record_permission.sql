@@ -3,13 +3,13 @@ alter table public.team_member_permission_overrides drop constraint team_member_
 alter table public.team_member_permission_overrides add constraint team_member_permission_key_check check (permission_key in (
   'products.view','products.manage','inventory.view','inventory.adjust',
   'sales.view','sales.record','customers.view','customers.create','customers.manage',
-  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view','team.manage'
+  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view','ai_analyst.view','team.manage'
 ));
 alter table public.team_manager_delegatable_permissions drop constraint team_manager_delegatable_key_check;
 alter table public.team_manager_delegatable_permissions add constraint team_manager_delegatable_key_check check (permission_key in (
   'products.view','products.manage','inventory.view','inventory.adjust',
   'sales.view','sales.record','customers.view','customers.create','customers.manage',
-  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view'
+  'purchasing.view','purchasing.record','purchasing.manage','finance.view','finance.manage','analytics.view','ai_analyst.view'
 ));
 
 create or replace function private.default_business_permission(p_role public.business_role,p_key text)
@@ -30,6 +30,7 @@ select case p_key
   when 'finance.view' then p_role in ('owner','manager')
   when 'finance.manage' then p_role in ('owner','manager')
   when 'analytics.view' then p_role in ('owner','manager')
+  when 'ai_analyst.view' then p_role in ('owner','manager')
   when 'team.manage' then p_role in ('owner','manager')
   else false end;
 $$;
