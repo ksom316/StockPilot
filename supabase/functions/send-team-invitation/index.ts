@@ -86,11 +86,22 @@ Deno.serve(async (request) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ service_id: serviceId, template_id: templateId, user_id: publicKey, template_params: templateParams }),
     })
-  } catch {
+  } catch (error) {
+    console.error("Could not reach EmailJS", error instanceof Error ? error.message : "Unknown network error")
     return Response.json({ error: "The invitation was created, but the email service could not be reached. Try sending it again." }, { status: 502, headers: cors })
   }
   if (!emailResponse.ok) {
-    return Response.json({ error: "The invitation was created, but the email could not be sent. Check your EmailJS template and try again." }, { status: 502, headers: cors })
+    const providerBody = (await emailResponse.text()).replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g, "[email]").replace(/[\\r\\n\\t]+/g, " ").slice(0, 300)
+    console.error("EmailJS rejected invitation email", {
+      status: emailResponse.status,
+      statusText: emailResponse.statusText,
+      providerMessage: providerBody,
+    })
+    return Response.json({
+      error: "EmailJS rejected the invitation email.",
+      providerStatus: emailResponse.status,
+      providerMessage: providerBody || emailResponse.statusText || "No details were returned.",
+    }, { status: 502, headers: cors })
   }
 
   return Response.json({ sent: true }, { headers: { ...cors, "Cache-Control": "no-store" } })
