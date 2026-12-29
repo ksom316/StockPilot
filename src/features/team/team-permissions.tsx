@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase"
 
 type Permission = { key: string; label: string; defaultAllowed: boolean; allowed: boolean; overridden: boolean; managerDelegatable: boolean }
 type PermissionResult = { permissions: Permission[]; delegatableKeys: string[] }
-const permissionKeys = ["products.view","products.manage","inventory.view","inventory.adjust","sales.view","sales.record","customers.view","customers.create","customers.manage","purchasing.view","purchasing.manage","finance.view","finance.manage","analytics.view"]
+const permissionKeys = ["products.view","products.manage","inventory.view","inventory.adjust","sales.view","sales.record","customers.view","customers.create","customers.manage","purchasing.view","purchasing.record","purchasing.manage","finance.view","finance.manage","analytics.view"]
 const inputClass = "size-4 rounded border-border accent-primary"
 
 async function loadPermissions(businessId: string, userId: string): Promise<PermissionResult> {
