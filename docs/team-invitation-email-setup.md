@@ -42,7 +42,7 @@ After merging the pull request:
 ```sh
 npx supabase secrets set \
   EMAILJS_SERVICE_ID=service_fmay9jr \
-  EMAILJS_TEMPLATE_ID=your_template_id \
+  EMAILJS_TEMPLATE_ID=template_2bt362h \
   EMAILJS_PUBLIC_KEY=your_emailjs_public_key \
   SITE_URL=https://your-production-basis-domain \
   EMAIL_ALLOWED_ORIGINS=https://your-production-basis-domain \
