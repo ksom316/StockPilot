@@ -2,20 +2,20 @@ import { Check, PackageCheck } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 
-import { useBusiness } from "@/features/business/business-context"
+import { useBusiness } from "@/features/business/business-context"\nimport { useAuth } from "@/features/auth/auth-context"
 import { optionalModules } from "@/features/business/modules"
 import { PageHeader } from "@/components/layout/page-header"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"\nimport { FormField } from "@/components/ui/form-field"
 import { BusinessIcon, businessIconOptions, type BusinessIconId } from "@/features/business/business-icons"
 import { BusinessBrandingCard } from "@/components/branding/business-branding-card"
 import { currencyOptions, type BusinessCurrency } from "@/features/business/currency"
 
 export function ModuleSettingsPage() {
-  const { business, businesses, enabledModules, hasFinancialActivity, isLoading, error, role, setModuleEnabled, setBusinessIcon, setBusinessCurrency, switchBusiness } = useBusiness()
+  const { business, businesses, enabledModules, hasFinancialActivity, isLoading, error, role, setModuleEnabled, setBusinessIcon, setBusinessCurrency, switchBusiness } = useBusiness()\n  const { changePassword } = useAuth()
   const [pendingModule, setPendingModule] = useState<string | null>(null)
   const [updateError, setUpdateError] = useState("")
-  const [isCurrencySaving, setIsCurrencySaving] = useState(false)
+  const [isCurrencySaving, setIsCurrencySaving] = useState(false)\n  const [currentPassword, setCurrentPassword] = useState("")\n  const [newPassword, setNewPassword] = useState("")\n  const [confirmNewPassword, setConfirmNewPassword] = useState("")\n  const [passwordError, setPasswordError] = useState("")\n  const [passwordStatus, setPasswordStatus] = useState("")\n  const [isChangingPassword, setIsChangingPassword] = useState(false)
   const canManage = role === "owner"
 
   const toggleModule = async (module: (typeof optionalModules)[number]["key"], enabled: boolean) => {
@@ -44,7 +44,29 @@ export function ModuleSettingsPage() {
     }
   }
 
-  const chooseCurrency = async (currency: BusinessCurrency) => {
+
+  const submitPasswordChange = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setPasswordError("")
+    setPasswordStatus("")
+    if (!currentPassword) { setPasswordError("Enter your current password."); return }
+    if (newPassword.length < 8) { setPasswordError("Your new password must be at least 8 characters."); return }
+    if (newPassword !== confirmNewPassword) { setPasswordError("The new passwords do not match."); return }
+    if (currentPassword === newPassword) { setPasswordError("Choose a password you have not used for this account."); return }
+    setIsChangingPassword(true)
+    try {
+      await changePassword(currentPassword, newPassword)
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirmNewPassword("")
+      setPasswordStatus("Your password has been changed successfully.")
+    } catch (cause) {
+      setPasswordError(cause instanceof Error ? cause.message : "We could not change your password. Please try again.")
+    } finally {
+      setIsChangingPassword(false)
+    }
+  }
+\n  const chooseCurrency = async (currency: BusinessCurrency) => {
     if (!canManage || currency === business?.currency || isCurrencySaving) return
     setIsCurrencySaving(true); setUpdateError("")
     try { await setBusinessCurrency(currency) } catch (cause) { setUpdateError(cause instanceof Error ? cause.message : "We couldn't update the business currency. Please try again.") } finally { setIsCurrencySaving(false) }
@@ -76,6 +98,22 @@ export function ModuleSettingsPage() {
         </div>
         {!canManage && <p className="mt-4 text-sm text-muted-foreground">Only the business owner can change the business icon.</p>}
         <div className="mt-5 border-t border-border pt-5"><label className="block text-sm font-medium" htmlFor="business-currency">Business currency</label><select className="mt-2 h-11 w-full rounded-md border border-border bg-background px-3 text-sm sm:max-w-md" disabled={!canManage || isCurrencySaving || hasFinancialActivity} id="business-currency" onChange={(event) => void chooseCurrency(event.target.value as BusinessCurrency)} value={business.currency}>{currencyOptions.map((option) => <option key={option.code} value={option.code}>{option.code} — {option.name} ({option.symbol})</option>)}</select><p className="mt-2 text-xs text-muted-foreground">{hasFinancialActivity ? "Currency cannot be changed after financial activity has been recorded." : "Choose carefully: changing this updates labels and formatting only; it does not convert existing monetary amounts."}</p></div>
+      </section>
+
+
+      <section aria-labelledby="account-security-title" className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div>
+          <h2 className="text-lg font-semibold" id="account-security-title">Account security</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Change the password you use to sign in to Basis.</p>
+        </div>
+        <form className="mt-4 max-w-lg space-y-4" noValidate onSubmit={(event) => void submitPasswordChange(event)}>
+          {passwordError && <p className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{passwordError}</p>}
+          {passwordStatus && <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm" role="status">{passwordStatus}</p>}
+          <FormField autoComplete="current-password" disabled={isChangingPassword} id="current-password" label="Current password" onChange={(event) => setCurrentPassword(event.target.value)} type="password" value={currentPassword} />
+          <FormField autoComplete="new-password" disabled={isChangingPassword} id="new-password" label="New password" minLength={8} onChange={(event) => setNewPassword(event.target.value)} type="password" value={newPassword} />
+          <FormField autoComplete="new-password" disabled={isChangingPassword} id="confirm-new-password" label="Confirm new password" onChange={(event) => setConfirmNewPassword(event.target.value)} type="password" value={confirmNewPassword} />
+          <Button disabled={isChangingPassword} type="submit">{isChangingPassword ? "Updating password…" : "Change password"}</Button>
+        </form>
       </section>
 
       <section aria-labelledby="core-modules-title" className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
