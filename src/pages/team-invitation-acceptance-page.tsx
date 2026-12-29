@@ -1,22 +1,23 @@
 import { useState, type FormEvent } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
+import { useBusiness } from "@/features/business/business-context"
 import { useAcceptTeamInvitation } from "@/features/team/team-queries"
 import { TeamDataError } from "@/features/team/team-types"
 
 export function TeamInvitationAcceptancePage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { switchBusiness } = useBusiness()
   const [invitationId, setInvitationId] = useState(
     () => searchParams.get("invitationId") ?? "",
   )
   const [error, setError] = useState("")
-  const [status, setStatus] = useState("")
   const mutation = useAcceptTeamInvitation()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError("")
-    setStatus("")
 
     if (!invitationId.trim()) {
       setError("Enter the invitation ID provided by your business administrator.")
@@ -24,9 +25,9 @@ export function TeamInvitationAcceptancePage() {
     }
 
     try {
-      await mutation.mutateAsync(invitationId.trim())
-      setStatus("Invitation accepted. Refresh your workspace to load the new membership.")
-      setInvitationId("")
+      const accepted = await mutation.mutateAsync(invitationId.trim())
+      await switchBusiness(accepted.businessId)
+      navigate("/dashboard", { replace: true })
     } catch (cause) {
       setError(
         cause instanceof TeamDataError
@@ -84,14 +85,6 @@ export function TeamInvitationAcceptancePage() {
             role="alert"
           >
             {error}
-          </p>
-        )}
-        {status && (
-          <p
-            className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"
-            role="status"
-          >
-            {status}
           </p>
         )}
       </form>
