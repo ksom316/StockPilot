@@ -17,7 +17,11 @@ interface SignupErrors {
 
 export function SignupPage() {
   const { signUp } = useAuth()
-  const navigate = useNavigate()\n  const location = useLocation()\n  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from\n  const destination = from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard"\n  const isInvitation = destination.startsWith("/team/accept")
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
+  const destination = from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard"
+  const isInvitation = destination.startsWith("/team/accept")
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
