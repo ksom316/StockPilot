@@ -61,4 +61,29 @@ export async function sendTeamInvitationEmail(businessId: string, invitationId: 
 export function revokeTeamInvitation(businessId: string, invitationId: string) { return rpc("revoke_team_invitation", { p_business_id: businessId, p_invitation_id: invitationId }, (value) => record(value, "revocation result")) }
 export function changeTeamMemberRole(businessId: string, membershipId: string, role: Exclude<TeamRole, "owner">) { return rpc("change_team_member_role", { p_business_id: businessId, p_membership_id: membershipId, p_role: role }, (value) => record(value, "role result")) }
 export function setTeamMemberActive(businessId: string, membershipId: string, active: boolean) { return rpc("set_team_member_active", { p_business_id: businessId, p_membership_id: membershipId, p_active: active }, (value) => record(value, "status result")) }
-export function acceptTeamInvitation(invitationId: string) { return rpc("accept_team_invitation", { p_invitation_id: invitationId }, (value) => record(value, "acceptance result")) }
+export interface AcceptedTeamInvitation {
+  membershipId: string
+  businessId: string
+  userId: string
+  role: TeamRole
+  status: "active"
+}
+
+export function parseAcceptedTeamInvitation(value: unknown): AcceptedTeamInvitation {
+  const item = record(value, "acceptance result")
+  const role = stringValue(item.role, "acceptance.role")
+  if (!roles.has(role as TeamRole) || item.status !== "active") {
+    throw new TeamDataError("Team returned an invalid invitation acceptance.")
+  }
+  return {
+    membershipId: stringValue(item.membershipId, "membershipId"),
+    businessId: stringValue(item.businessId, "businessId"),
+    userId: stringValue(item.userId, "userId"),
+    role: role as TeamRole,
+    status: "active",
+  }
+}
+
+export function acceptTeamInvitation(invitationId: string) {
+  return rpc("accept_team_invitation", { p_invitation_id: invitationId }, parseAcceptedTeamInvitation)
+}
