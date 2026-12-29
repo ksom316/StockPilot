@@ -6,10 +6,10 @@ import { describe, expect, it, vi } from "vitest"
 import { SignupPage } from "@/pages/signup-page"
 import { createAuthValue, TestAuthProvider } from "@/test/auth-test-utils"
 
-function renderSignup(signUp = vi.fn()) {
+function renderSignup(signUp = vi.fn(), initialEntry = "/signup") {
   render(
     <TestAuthProvider value={createAuthValue({ signUp })}>
-      <MemoryRouter><SignupPage /></MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}><SignupPage /></MemoryRouter>
     </TestAuthProvider>,
   )
   return signUp
@@ -42,7 +42,28 @@ describe("SignupPage", () => {
     expect(signUp).not.toHaveBeenCalled()
   })
 
-  it("shows the confirmation state when no session is returned", async () => {
+  it("preserves an invitation destination through email confirmation instead of sending the invitee to onboarding", async () => {
+    const user = userEvent.setup()
+    const signUp = vi.fn().mockResolvedValue({ confirmationRequired: true, email: "alex@example.com" })
+    renderSignup(signUp, "/signup?redirectTo=%2Fteam%2Faccept%3FinvitationId%3Dinvite-123")
+
+    expect(screen.getByText(/join the business without creating your own/i)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/full name/i), "Alex Morgan")
+    await user.type(screen.getByLabelText(/^email$/i), "alex@example.com")
+    await user.type(screen.getByLabelText(/^password$/i), "password-one")
+    await user.type(screen.getByLabelText(/confirm password/i), "password-one")
+    await user.click(screen.getByRole("button", { name: /create account/i }))
+
+    expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument()
+    expect(signUp).toHaveBeenCalledWith(
+      "Alex Morgan",
+      "alex@example.com",
+      "password-one",
+      "https://basis-1.vercel.app/team/accept?invitationId=invite-123",
+    )
+  })
+
+  it("shows the confirmation state when no session is returned for a regular signup", async () => {
     const user = userEvent.setup()
     const signUp = vi.fn().mockResolvedValue({ confirmationRequired: true, email: "alex@example.com" })
     renderSignup(signUp)
