@@ -28,10 +28,15 @@ export function RequireAuth() {
 
 export function PublicOnly() {
   const { session, isLoading, initializationError, retryInitialization } = useAuth()
+  const location = useLocation()
 
   if (isLoading) return <RouteLoadingScreen message="Restoring your session…" />
   if (initializationError) return <AuthInitializationError message={initializationError} onRetry={retryInitialization} />
-  if (session) {\n    const destination = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from\n    const to = destination?.pathname ? `${destination.pathname}${destination.search ?? ""}${destination.hash ?? ""}` : "/dashboard"\n    return <Navigate replace to={to} />\n  }
+  if (session) {
+    const destination = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
+    const to = destination?.pathname ? `${destination.pathname}${destination.search ?? ""}${destination.hash ?? ""}` : "/dashboard"
+    return <Navigate replace to={to} />
+  }
 
   return <Outlet />
 }
