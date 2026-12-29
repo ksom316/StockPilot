@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { FormField } from "@/components/ui/form-field"
 import { getAuthErrorMessage } from "@/features/auth/auth-errors"
 import { useAuth } from "@/features/auth/auth-context"
+import { BASIS_APP_URL } from "@/lib/app-url"
 
 interface SignupErrors {
   fullName?: string
@@ -54,7 +55,7 @@ export function SignupPage() {
 
     setIsSubmitting(true)
     try {
-      const result = await signUp(fullName.trim(), email.trim(), password, `${window.location.origin}${destination}`)
+      const result = await signUp(fullName.trim(), email.trim(), password, `${BASIS_APP_URL}${destination}`)
       if (result.confirmationRequired) setConfirmationEmail(result.email)
       else navigate(destination, { replace: true })
     } catch (error) {
