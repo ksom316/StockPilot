@@ -1,6 +1,6 @@
 export type TeamRole = "owner" | "manager" | "employee" | "cashier"
 export type TeamMemberStatus = "active" | "inactive" | "suspended"
-export type TeamInvitationStatus = "pending" | "accepted" | "revoked" | "expired"
+export type TeamInvitationStatus = "pending" | "accepted" | "revoked" | "expired" | "declined"
 
 export interface TeamMember {
   membershipId: string
