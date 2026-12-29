@@ -1,3 +1,4 @@
+-- Separate recording a purchase from managing supplier and purchasing settings.
 alter table public.team_member_permission_overrides drop constraint team_member_permission_key_check;
 alter table public.team_member_permission_overrides add constraint team_member_permission_key_check check (permission_key in (
   'products.view','products.manage','inventory.view','inventory.adjust',
@@ -34,44 +35,53 @@ select case p_key
 $$;
 
 do $$
-declare v_sig regprocedure; v_def text; v_old text; v_new text;
+declare v_sig regprocedure; v_def text;
 begin
-  v_sig := 'public.record_purchase(jsonb,uuid,uuid,text)'::regprocedure;
-  v_def := pg_get_functiondef(v_sig);
-  v_old := 'and private.has_business_permission(product.business_id, ''purchasing.manage'')';
-  v_new := 'and private.has_business_permission(product.business_id, ''purchasing.record'')';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate purchase record permission guard'; end if;
-  execute replace(v_def,v_old,v_new);
-
   v_sig := 'private.has_business_permission(uuid,text,uuid)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
-  v_old := '''purchasing.view'',''purchasing.manage'',''finance.view''';
-  v_new := '''purchasing.view'',''purchasing.record'',''purchasing.manage'',''finance.view''';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate effective permission validation'; end if;
-  execute replace(v_def,v_old,v_new);
+  if position('purchasing.record' in v_def)=0 then
+    v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
+  end if;
+  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend effective permission validation'; end if;
+  execute v_def;
 
   v_sig := 'public.get_team_member_permissions(uuid,uuid)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
-  v_old := '(11,''purchasing.manage'',''Manage suppliers and purchases''),(12,''finance.view'',''View finances'')';
-  v_new := '(11,''purchasing.record'',''Record purchases''),(12,''purchasing.manage'',''Manage suppliers and purchasing settings''),(13,''finance.view'',''View finances'')';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate Team permission catalogue purchasing entry'; end if;
-  v_def := replace(v_def,v_old,v_new);
-  v_def := replace(v_def,'(13,''finance.manage'',''Manage expenses''),(14,''analytics.view'',''View analytics''),(15,''team.manage'',''Manage team'')',
-    '(14,''finance.manage'',''Manage expenses''),(15,''analytics.view'',''View analytics''),(16,''team.manage'',''Manage team'')');
+  if position('purchasing.record' in v_def)=0 then
+    v_def := regexp_replace(v_def,
+      '(11,\s*''purchasing.manage''\s*,\s*''Manage suppliers and purchases'')',
+      '(11,''purchasing.record'',''Record purchases''),(12,''purchasing.manage'',''Manage suppliers and purchasing settings'')');
+    v_def := regexp_replace(v_def, '\(12,\s*''finance.view''', '(13,''finance.view''');
+    v_def := regexp_replace(v_def, '\(13,\s*''finance.manage''', '(14,''finance.manage''');
+    v_def := regexp_replace(v_def, '\(14,\s*''analytics.view''', '(15,''analytics.view''');
+    v_def := regexp_replace(v_def, '\(15,\s*''team.manage''', '(16,''team.manage''');
+  end if;
+  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend Team permission catalogue'; end if;
   execute v_def;
 
   v_sig := 'public.set_team_member_permissions(uuid,uuid,jsonb)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
-  v_old := '''purchasing.view'',''purchasing.manage'',''finance.view''';
-  v_new := '''purchasing.view'',''purchasing.record'',''purchasing.manage'',''finance.view''';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate Team member permission validation'; end if;
-  execute replace(v_def,v_old,v_new);
+  if position('purchasing.record' in v_def)=0 then
+    v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
+  end if;
+  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend member permission validation'; end if;
+  execute v_def;
 
   v_sig := 'public.set_manager_delegatable_permissions(uuid,text[])'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
-  v_old := '''purchasing.view'',''purchasing.manage'',''finance.view''';
-  v_new := '''purchasing.view'',''purchasing.record'',''purchasing.manage'',''finance.view''';
-  if position(v_old in v_def)=0 then raise exception 'Could not safely locate manager delegation validation'; end if;
-  execute replace(v_def,v_old,v_new);
+  if position('purchasing.record' in v_def)=0 then
+    v_def := replace(v_def, '''purchasing.view'',''purchasing.manage''', '''purchasing.view'',''purchasing.record'',''purchasing.manage''');
+  end if;
+  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely extend manager delegation validation'; end if;
+  execute v_def;
+
+  v_sig := 'public.record_purchase(jsonb,uuid,uuid,text)'::regprocedure;
+  v_def := pg_get_functiondef(v_sig);
+  if position('purchasing.record' in v_def)=0 then
+    v_def := replace(v_def, 'and private.has_business_permission(product.business_id, ''purchasing.manage'')',
+      'and private.has_business_permission(product.business_id, ''purchasing.record'')');
+  end if;
+  if position('purchasing.record' in v_def)=0 then raise exception 'Could not safely switch purchase receipt permission'; end if;
+  execute v_def;
 end;
 $$;
