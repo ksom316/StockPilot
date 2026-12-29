@@ -55,5 +55,6 @@ describe("SignupPage", () => {
 
     expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument()
     expect(screen.getByText("alex@example.com")).toBeInTheDocument()
+    expect(signUp).toHaveBeenCalledWith("Alex Morgan", "alex@example.com", "password-one", "https://basis-1.vercel.app/dashboard")
   })
 })
