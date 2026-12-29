@@ -1,6 +1,6 @@
 import { MailCheck } from "lucide-react"
 import { useState, type FormEvent } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { AuthCard } from "@/components/auth/auth-card"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ interface SignupErrors {
 
 export function SignupPage() {
   const { signUp } = useAuth()
-  const navigate = useNavigate()
+  const navigate = useNavigate()\n  const location = useLocation()\n  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from\n  const destination = from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard"\n  const isInvitation = destination.startsWith("/team/accept")
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -50,9 +50,9 @@ export function SignupPage() {
 
     setIsSubmitting(true)
     try {
-      const result = await signUp(fullName.trim(), email.trim(), password)
+      const result = await signUp(fullName.trim(), email.trim(), password, `${window.location.origin}${destination}`)
       if (result.confirmationRequired) setConfirmationEmail(result.email)
-      else navigate("/dashboard", { replace: true })
+      else navigate(destination, { replace: true })
     } catch (error) {
       setFormError(getAuthErrorMessage(error, "signup"))
     } finally {
@@ -70,9 +70,9 @@ export function SignupPage() {
           <p className="mt-5 leading-6 text-muted-foreground">
             We sent a confirmation link to <strong className="font-medium text-foreground">{confirmationEmail}</strong>.
           </p>
-          <p className="mt-3 text-sm text-muted-foreground">Open the link in that email, then return to sign in.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Open the confirmation link to finish creating your account. {isInvitation ? "It will take you back to your pending team invitation." : "You can then sign in to Basis."}</p>
           <Button asChild className="mt-6 w-full" variant="outline">
-            <Link to="/login">Return to sign in</Link>
+            <Link state={{ from }} to="/login">Return to sign in</Link>
           </Button>
         </div>
       </AuthCard>
@@ -81,8 +81,8 @@ export function SignupPage() {
 
   return (
     <AuthCard
-      description="Create your account. Your business setup comes next."
-      footer={<>Already have an account? <Link className="font-medium text-primary hover:underline" to="/login">Sign in</Link></>}
+      description={isInvitation ? "Create your account using the email address that received this invitation." : "Create your account. Your business setup comes next."}
+      footer={<>Already have an account? <Link className="font-medium text-primary hover:underline" state={{ from }} to="/login">Sign in</Link></>}
       title="Create your account"
     >
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
