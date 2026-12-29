@@ -37,6 +37,12 @@ async function rpc<T>(name: string, args: Record<string, unknown>, parse: (value
 
 export function fetchTeamAdministration(businessId: string) { return rpc("get_team_administration", { p_business_id: businessId }, parseTeamAdministration) }
 export function createTeamInvitation(businessId: string, email: string, role: Exclude<TeamRole, "owner">) { return rpc("create_team_invitation", { p_business_id: businessId, p_email: email, p_role: role }, (value) => record(value, "invitation result")) }
+
+export async function sendTeamInvitationEmail(businessId: string, invitationId: string) {
+  if (!supabase) throw new TeamDataError("Team administration is not configured.")
+  const { error } = await supabase.functions.invoke("send-team-invitation", { body: { businessId, invitationId } })
+  if (error) throw new TeamDataError("The invitation was created, but its email could not be sent. Check the EmailJS setup and try again.")
+}
 export function revokeTeamInvitation(businessId: string, invitationId: string) { return rpc("revoke_team_invitation", { p_business_id: businessId, p_invitation_id: invitationId }, (value) => record(value, "revocation result")) }
 export function changeTeamMemberRole(businessId: string, membershipId: string, role: Exclude<TeamRole, "owner">) { return rpc("change_team_member_role", { p_business_id: businessId, p_membership_id: membershipId, p_role: role }, (value) => record(value, "role result")) }
 export function setTeamMemberActive(businessId: string, membershipId: string, active: boolean) { return rpc("set_team_member_active", { p_business_id: businessId, p_membership_id: membershipId, p_active: active }, (value) => record(value, "status result")) }
