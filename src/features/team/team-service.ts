@@ -9,7 +9,7 @@ function stringValue(value: unknown, label: string): string { if (typeof value !
 function nullableString(value: unknown, label: string): string | null { if (value === null) return null; return stringValue(value, label) }
 const roles = new Set<TeamRole>(["owner", "manager", "employee", "cashier"])
 const memberStatuses = new Set(["active", "inactive", "suspended"])
-const invitationStatuses = new Set(["pending", "accepted", "revoked", "expired"])
+const invitationStatuses = new Set(["pending", "accepted", "revoked", "expired", "declined"])
 
 function parseMember(value: unknown): TeamMember {
   const item = record(value, "member"); const role = stringValue(item.role, "member.role"); const status = stringValue(item.status, "member.status")
