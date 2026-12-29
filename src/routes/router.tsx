@@ -98,6 +98,7 @@ export const routes = [
               { element: <RequireModule module="ai_analyst" allowedRoles={["owner", "manager"]} allowDisabled />, children: [{ path: "/analyst", lazy: async () => { const module = await import("@/pages/analyst-page"); return { Component: module.AnalystPage, HydrateFallback: RouteLoadingScreen } } }] },
             ],
           },
+          { path: "/team/invitations", lazy: async () => { const module = await import("@/pages/team-invitations-page"); return { Component: module.TeamInvitationsPage, HydrateFallback: RouteLoadingScreen } } },
           { path: "/team/accept", lazy: async () => {
             const module = await import("@/pages/team-invitation-acceptance-page")
             return { Component: module.TeamInvitationAcceptancePage, HydrateFallback: RouteLoadingScreen }

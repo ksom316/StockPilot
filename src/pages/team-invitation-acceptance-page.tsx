@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { useBusiness } from "@/features/business/business-context"
 import { useAcceptTeamInvitation } from "@/features/team/team-queries"
@@ -8,12 +8,15 @@ import { TeamDataError } from "@/features/team/team-types"
 export function TeamInvitationAcceptancePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { switchBusiness } = useBusiness()
+  const { business, isLoading, switchBusiness } = useBusiness()
   const [invitationId, setInvitationId] = useState(
     () => searchParams.get("invitationId") ?? "",
   )
   const [error, setError] = useState("")
   const mutation = useAcceptTeamInvitation()
+
+  if (isLoading) return <p className="text-sm text-muted-foreground" role="status">Checking your workspace…</p>
+  if (!business) return <Navigate replace to="/team/invitations" />
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

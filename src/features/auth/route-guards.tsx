@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { useAuth } from "@/features/auth/auth-context"
 import { useBusiness } from "@/features/business/business-context"
 import type { OptionalModule } from "@/features/business/modules"
+import { useMyTeamInvitations } from "@/features/team/team-queries"
 
 export function RouteLoadingScreen({ message = "Loading your workspace…" }: { message?: string }) {
   return (
@@ -105,10 +106,14 @@ export function RequireFinance() {
 
 export function OnboardingOnly() {
   const { business, isLoading, error } = useBusiness()
+  const invitations = useMyTeamInvitations(!isLoading && !error && !business)
 
   if (isLoading) return <RouteLoadingScreen />
   if (error) return <WorkspaceError />
   if (business) return <Navigate replace to="/dashboard" />
+  if (invitations.isLoading) return <RouteLoadingScreen message="Checking your invitations…" />
+  if (invitations.isError) return <section className="mx-auto max-w-lg rounded-xl border border-destructive/25 bg-card p-6" role="alert"><h1 className="text-lg font-semibold">Invitations unavailable</h1><p className="mt-2 text-sm text-muted-foreground">We couldn't check whether someone invited you. Try again before creating a business.</p><button className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground" onClick={() => void invitations.refetch()} type="button">Try again</button></section>
+  if (invitations.data?.length) return <Navigate replace to="/team/invitations" />
 
   return <Outlet />
 }
