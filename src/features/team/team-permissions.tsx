@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -25,7 +25,7 @@ export function TeamMemberPermissions({ businessId, userId, memberName, callerRo
     <div className="mt-3">
       {query.isLoading && <p className="text-sm text-muted-foreground">Loading permissions…</p>}
       {query.isError && <p className="text-sm text-destructive">{query.error instanceof Error ? query.error.message : "Permissions unavailable."}</p>}
-      {query.data && <PermissionEditor businessId={businessId} callerRole={callerRole} data={query.data} memberName={memberName} userId={userId} />}
+      {query.data && <PermissionEditor key={JSON.stringify(query.data)} businessId={businessId} callerRole={callerRole} data={query.data} memberName={memberName} userId={userId} />}
     </div>
   </details>
 }
@@ -34,7 +34,6 @@ function PermissionEditor({ businessId, userId, memberName, callerRole, data }: 
   const client = useQueryClient()
   const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(data.permissions.map((item) => [item.key, item.allowed])))
   const [resetKeys, setResetKeys] = useState<string[]>([])
-  useEffect(() => { setDraft(Object.fromEntries(data.permissions.map((item) => [item.key, item.allowed]))); setResetKeys([]) }, [data])
   const [message, setMessage] = useState("")
   const changed = useMemo(() => data.permissions.some((item) => resetKeys.includes(item.key) || draft[item.key] !== item.allowed), [data.permissions, draft, resetKeys])
   const save = useMutation({ mutationFn: async () => {
@@ -81,14 +80,13 @@ export function TeamManagerDelegation({ businessId }: { businessId: string }) {
     <p className="mt-2 text-sm text-muted-foreground">Choose which permissions managers may assign to employees and cashiers. Managers cannot grant permissions outside this list.</p>
     {query.isLoading && <p className="mt-3 text-sm text-muted-foreground">Loading delegation settings…</p>}
     {query.isError && <p className="mt-3 text-sm text-destructive">Delegation settings are unavailable.</p>}
-    {query.data && <DelegationEditor businessId={businessId} initialKeys={query.data} />}
+    {query.data && <DelegationEditor key={query.data.slice().sort().join("|")} businessId={businessId} initialKeys={query.data} />}
   </details>
 }
 
 function DelegationEditor({ businessId, initialKeys }: { businessId: string; initialKeys: string[] }) {
   const client = useQueryClient()
   const [selected, setSelected] = useState<string[]>(() => initialKeys)
-  useEffect(() => setSelected(initialKeys), [initialKeys])
   const [message, setMessage] = useState("")
   const save = useMutation({ mutationFn: async () => {
     if (!supabase) throw new Error("Team permissions are not configured.")
