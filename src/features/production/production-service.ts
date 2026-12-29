@@ -141,7 +141,7 @@ export async function fetchProductionHistory(businessId: string, page: number, p
         const baseUnit = standard?.baseUnit ?? product?.base_unit
         if (!name || !baseUnit) return []
         const expected = standard
-          ? Number(standard.quantityPerServing) * Number(standard.baseUnitsPerRecipeUnit ?? 1) * Number(batch.total_portions_produced ?? batch.portions_produced)
+          ? Number(standard.quantityPerServing) * Number(standard.baseUnitsPerRecipeUnit ?? 1) * Number(batch.expected_portions ?? batch.total_portions_produced ?? batch.portions_produced)
           : null
         const used = actual ? Number(actual.quantity_used) : 0
         return [{
