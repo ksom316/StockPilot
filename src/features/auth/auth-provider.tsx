@@ -104,7 +104,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (error) throw error
   }, [])
 
-  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {\n    if (!supabase) throw new Error(configurationError)\n    const email = session?.user.email\n    if (!email) throw new Error("Your account email is unavailable. Sign in again and retry.")\n    const { error: verificationError } = await supabase.auth.signInWithPassword({ email, password: currentPassword })\n    if (verificationError) throw new Error("Your current password is incorrect.")\n    const { error } = await supabase.auth.updateUser({ password: newPassword })\n    if (error) throw error\n  }, [session?.user.email])\n\n  const signOut = useCallback(async () => {
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    if (!supabase) throw new Error(configurationError)
+    const email = session?.user.email
+    if (!email) throw new Error("Your account email is unavailable. Sign in again and retry.")
+    const { error: verificationError } = await supabase.auth.signInWithPassword({ email, password: currentPassword })
+    if (verificationError) throw new Error("Your current password is incorrect.")
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) throw error
+  }, [session?.user.email])
+
+  const signOut = useCallback(async () => {
     if (!supabase) throw new Error(configurationError)
 
     const { error } = await supabase.auth.signOut()
