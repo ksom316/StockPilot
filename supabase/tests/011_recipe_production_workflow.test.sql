@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -60,6 +60,15 @@ select lives_ok($$select public.review_recipe_estimate_suggestion((select id fro
 reset role;
 select is((select quantity_per_serving from public.recipe_ingredients where ingredient_product_id='30000000-0000-0000-0000-000000000902'),2.200::numeric,'accepted suggestion updates the recipe quantity');
 select is((select (recipe_snapshot #>> '{ingredients,0,quantityPerServing}')::numeric from public.production_batches where request_id='50000000-0000-0000-0000-000000000901'),2.000::numeric,'production history keeps the original standard after the recipe is updated');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000901","role":"authenticated"}',true);
+select lives_ok($test$select public.record_production_with_waste(
+  current_setting('test.recipe_id')::uuid,12,11,1,
+  '[{"ingredient_product_id":"30000000-0000-0000-0000-000000000902","quantity_used":22},{"ingredient_product_id":"30000000-0000-0000-0000-000000000903","quantity_used":11}]'::jsonb,
+  'planned output test','50000000-0000-0000-0000-000000000905'
+)$test$,'production run accepts a planned output separately from actual output');
+reset role;
+select is((select expected_portions from public.production_batches where request_id='50000000-0000-0000-0000-000000000905'),12.000::numeric,'planned output is retained in production history');
 
 select * from finish();
 rollback;
