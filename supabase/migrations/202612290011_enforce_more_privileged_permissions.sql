@@ -12,8 +12,8 @@ begin
   -- Analytics workspace and dashboard overview.
   v_sig := 'public.get_analytics_workspace(uuid,date,date)'::regprocedure;
   v_def := pg_get_functiondef(v_sig);
-  v_old := '  if not v_analytics_enabled then' || chr(10) || '    raise exception ''Analytics is not enabled for this business'' using errcode = ''42501'';' || chr(10) || '  end if;';
-  v_new := v_old || chr(10) || '  if not private.has_business_permission(p_business_id, ''analytics.view'') then raise exception ''Analytics access is required'' using errcode = ''42501''; end if;';
+  v_old := '  if not v_analytics_enabled then';
+  v_new := '  if not private.has_business_permission(p_business_id, ''analytics.view'') then raise exception ''Analytics access is required'' using errcode = ''42501''; end if;' || chr(13) || chr(10) || v_old;
   if position(v_old in v_def)=0 then raise exception 'Could not safely locate analytics workspace module guard'; end if;
   execute replace(v_def,v_old,v_new);
 
