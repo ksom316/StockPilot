@@ -21,7 +21,10 @@ export function RequireAuth() {
 
   if (isLoading) return <RouteLoadingScreen message="Restoring your session…" />
   if (initializationError) return <AuthInitializationError message={initializationError} onRetry={retryInitialization} />
-  if (!session) return <Navigate replace state={{ from: location }} to="/login" />
+  if (!session) {
+    const destination = location.pathname === "/team/accept" ? "/signup" : "/login"
+    return <Navigate replace state={{ from: location }} to={destination} />
+  }
 
   return <Outlet />
 }
