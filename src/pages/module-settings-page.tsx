@@ -2,20 +2,29 @@ import { Check, PackageCheck } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 
-import { useBusiness } from "@/features/business/business-context"\nimport { useAuth } from "@/features/auth/auth-context"
+import { useBusiness } from "@/features/business/business-context"
+import { useAuth } from "@/features/auth/auth-context"
 import { optionalModules } from "@/features/business/modules"
 import { PageHeader } from "@/components/layout/page-header"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"\nimport { FormField } from "@/components/ui/form-field"
+import { Button } from "@/components/ui/button"
+import { FormField } from "@/components/ui/form-field"
 import { BusinessIcon, businessIconOptions, type BusinessIconId } from "@/features/business/business-icons"
 import { BusinessBrandingCard } from "@/components/branding/business-branding-card"
 import { currencyOptions, type BusinessCurrency } from "@/features/business/currency"
 
 export function ModuleSettingsPage() {
-  const { business, businesses, enabledModules, hasFinancialActivity, isLoading, error, role, setModuleEnabled, setBusinessIcon, setBusinessCurrency, switchBusiness } = useBusiness()\n  const { changePassword } = useAuth()
+  const { business, businesses, enabledModules, hasFinancialActivity, isLoading, error, role, setModuleEnabled, setBusinessIcon, setBusinessCurrency, switchBusiness } = useBusiness()
+  const { changePassword } = useAuth()
   const [pendingModule, setPendingModule] = useState<string | null>(null)
   const [updateError, setUpdateError] = useState("")
-  const [isCurrencySaving, setIsCurrencySaving] = useState(false)\n  const [currentPassword, setCurrentPassword] = useState("")\n  const [newPassword, setNewPassword] = useState("")\n  const [confirmNewPassword, setConfirmNewPassword] = useState("")\n  const [passwordError, setPasswordError] = useState("")\n  const [passwordStatus, setPasswordStatus] = useState("")\n  const [isChangingPassword, setIsChangingPassword] = useState(false)
+  const [isCurrencySaving, setIsCurrencySaving] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmNewPassword, setConfirmNewPassword] = useState("")
+  const [passwordError, setPasswordError] = useState("")
+  const [passwordStatus, setPasswordStatus] = useState("")
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
   const canManage = role === "owner"
 
   const toggleModule = async (module: (typeof optionalModules)[number]["key"], enabled: boolean) => {
@@ -66,7 +75,8 @@ export function ModuleSettingsPage() {
       setIsChangingPassword(false)
     }
   }
-\n  const chooseCurrency = async (currency: BusinessCurrency) => {
+
+  const chooseCurrency = async (currency: BusinessCurrency) => {
     if (!canManage || currency === business?.currency || isCurrencySaving) return
     setIsCurrencySaving(true); setUpdateError("")
     try { await setBusinessCurrency(currency) } catch (cause) { setUpdateError(cause instanceof Error ? cause.message : "We couldn't update the business currency. Please try again.") } finally { setIsCurrencySaving(false) }
