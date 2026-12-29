@@ -21,7 +21,11 @@ export function SignupPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
-  const destination = from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard"
+  const redirectTo = new URLSearchParams(location.search).get("redirectTo")
+  const safeRedirect = redirectTo?.startsWith("/") && !redirectTo.startsWith("//") && !redirectTo.includes("\\")
+    ? redirectTo
+    : null
+  const destination = safeRedirect ?? (from?.pathname ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/dashboard")
   const isInvitation = destination.startsWith("/team/accept")
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
@@ -38,7 +42,7 @@ export function SignupPage() {
     if (!trimmedName) nextErrors.fullName = "Enter your full name."
     else if (trimmedName.length > 120) nextErrors.fullName = "Full name must be 120 characters or fewer."
     if (!email.trim()) nextErrors.email = "Enter your email address."
-    else if (!/^\S+@\S+\.\S+$/.test(email)) nextErrors.email = "Enter a valid email address."
+    else if (!/^\\S+@\\S+\\.\\S+$/.test(email)) nextErrors.email = "Enter a valid email address."
     if (!password) nextErrors.password = "Create a password."
     else if (password.length < 8) nextErrors.password = "Password must be at least 8 characters."
     if (!confirmPassword) nextErrors.confirmPassword = "Confirm your password."
@@ -77,7 +81,7 @@ export function SignupPage() {
           </p>
           <p className="mt-3 text-sm text-muted-foreground">Open the confirmation link to finish creating your account. {isInvitation ? "It will take you back to your pending team invitation." : "You can then sign in to Basis."}</p>
           <Button asChild className="mt-6 w-full" variant="outline">
-            <Link state={{ from }} to="/login">Return to sign in</Link>
+            <Link state={{ from }} to="\u002flogin">Return to sign in</Link>
           </Button>
         </div>
       </AuthCard>
@@ -86,7 +90,7 @@ export function SignupPage() {
 
   return (
     <AuthCard
-      description={isInvitation ? "Create your account using the email address that received this invitation." : "Create your account. Your business setup comes next."}
+      description={isInvitation ? "Create your account using the email address that received this invitation. You can join the business without creating your own." : "Create your account. Your business setup comes next."}
       footer={<>Already have an account? <Link className="font-medium text-primary hover:underline" state={{ from }} to="/login">Sign in</Link></>}
       title="Create your account"
     >
