@@ -31,15 +31,6 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
     setHintSaveError("")
     if (!isOwner || !user?.id) return () => { active = false }
 
-    try {
-      if (window.localStorage.getItem(preferenceKey) === "dismissed") {
-        setShowHint(false)
-        return () => { active = false }
-      }
-    } catch {
-      // The account preference below remains the source of truth.
-    }
-
     if (!supabase) {
       setShowHint(true)
       return () => { active = false }
