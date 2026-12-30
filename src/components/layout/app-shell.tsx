@@ -169,7 +169,7 @@ export function AppShell() {
         </main>
       </div>
 
-      <MobileNavDrawer businessName={business.name} groups={navGroups} onClose={() => setMobileNavOpen(false)} open={mobileNavOpen} />
+      <MobileNavDrawer businessName={business.name} unreadNotificationCount={unreadNotificationCount} groups={navGroups} onClose={() => setMobileNavOpen(false)} open={mobileNavOpen} />
     </div>
   )
 }
