@@ -1,5 +1,6 @@
-import { X } from "lucide-react"
+import { Bell, X } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
 
 import type { NavGroup } from "@/components/layout/nav-config"
 import { BrandMark } from "@/components/brand/brand-mark"
@@ -11,6 +12,7 @@ interface MobileNavDrawerProps {
   open: boolean
   groups: NavGroup[]
   businessName: string
+  unreadNotificationCount: number
   onClose: () => void
 }
 
@@ -19,7 +21,7 @@ interface MobileNavDrawerProps {
  * Stays mounted through its own exit transition (driven by `transitionend`, not a fixed
  * timer) so opening/closing animates smoothly while still respecting reduced-motion.
  */
-export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileNavDrawerProps) {
+export function MobileNavDrawer({ open, groups, businessName, unreadNotificationCount, onClose }: MobileNavDrawerProps) {
   const panelRef = useRef<HTMLElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const [prevOpen, setPrevOpen] = useState(open)
@@ -159,6 +161,27 @@ export function MobileNavDrawer({ open, groups, businessName, onClose }: MobileN
           <Button aria-label="Close navigation menu" className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" onClick={onClose} size="icon" variant="ghost">
             <X aria-hidden="true" className="size-4" />
           </Button>
+        </div>
+        <div className="shrink-0 border-b border-sidebar-border p-2">
+          <Link
+            aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`}
+            className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            onClick={onClose}
+            to="/notifications"
+          >
+            <span className="relative flex size-5 shrink-0 items-center justify-center">
+              <Bell aria-hidden="true" className="size-4" />
+              {unreadNotificationCount > 0 && (
+                <span aria-hidden="true" className="absolute -right-2 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                  {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                </span>
+              )}
+            </span>
+            <span className="flex-1">Notifications</span>
+            {unreadNotificationCount > 0 && (
+              <span className="text-xs text-sidebar-muted-foreground">{unreadNotificationCount} unread</span>
+            )}
+          </Link>
         </div>
         <NavList groups={groups} onNavigate={onClose} />
       </section>
