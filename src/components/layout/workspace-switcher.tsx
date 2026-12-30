@@ -7,6 +7,7 @@ import { BusinessLogo } from "@/components/branding/business-logo"
 import { useBusiness } from "@/features/business/business-context"
 import { useAuth } from "@/features/auth/auth-context"
 import { cn } from "@/lib/utils"
+import { supabase } from "@/lib/supabase"
 
 export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }) {
   const { business, businesses, switchBusiness } = useBusiness()
@@ -14,6 +15,7 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   const [open, setOpen] = useState(false)
   const [isSwitching, setIsSwitching] = useState(false)
   const [showHint, setShowHint] = useState(false)
+  const [hintSaveError, setHintSaveError] = useState("")
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number } | null>(null)
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -21,10 +23,37 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (businesses.length < 1 || businesses.find((item) => item.id === business?.id)?.role !== "owner") return
-    // The hint preference mirrors an external local-storage preference into local UI state.
+    const isOwner = businesses.length > 0 && businesses.find((item) => item.id === business?.id)?.role === "owner"
+    const preferenceKey = `stockpilot.workspace-hint.${user?.id ?? "account"}`
+    let active = true
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { setShowHint(window.localStorage.getItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`) !== "dismissed") } catch { setShowHint(true) }
+    setShowHint(false)
+    setHintSaveError("")
+    if (!isOwner || !user?.id) return () => { active = false }
+
+    if (!supabase) {
+      setShowHint(true)
+      return () => { active = false }
+    }
+
+    void supabase.from("account_preferences")
+      .select("workspace_hint_dismissed")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setShowHint(true)
+          return
+        }
+        const dismissed = data?.workspace_hint_dismissed === true
+        if (dismissed) {
+          try { window.localStorage.setItem(preferenceKey, "dismissed") } catch { /* account preference is already saved */ }
+        }
+        setShowHint(!dismissed)
+      })
+
+    return () => { active = false }
   }, [business?.id, businesses, user?.id])
 
   useEffect(() => {
@@ -92,9 +121,24 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
     try { await switchBusiness(id); setOpen(false) } catch { /* the provider re-resolves the last valid workspace */ } finally { setIsSwitching(false) }
   }
   const dismissHint = () => setShowHint(false)
-  const dismissHintPermanently = () => {
+  const dismissHintPermanently = async () => {
+    if (!user?.id) return
+    setHintSaveError("")
+    if (!supabase) {
+      try { window.localStorage.setItem(`stockpilot.workspace-hint.${user.id}`, "dismissed") } catch { /* local fallback */ }
+      setShowHint(false)
+      return
+    }
+    const { error } = await supabase.from("account_preferences").upsert(
+      { user_id: user.id, workspace_hint_dismissed: true },
+      { onConflict: "user_id" },
+    )
+    if (error) {
+      setHintSaveError("We couldn't save this to your account. Please try again.")
+      return
+    }
+    try { window.localStorage.setItem(`stockpilot.workspace-hint.${user.id}`, "dismissed") } catch { /* account preference is already saved */ }
     setShowHint(false)
-    try { window.localStorage.setItem(`stockpilot.workspace-hint.${user?.id ?? "account"}`, "dismissed") } catch { /* preference only */ }
   }
 
   return <div className="relative min-w-0" ref={ref}>
@@ -110,6 +154,7 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
           <button className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Dismiss</button>
           <button className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHintPermanently} type="button">Don't show this again</button>
         </div>
+        {hintSaveError && <p className="mt-2 text-xs text-destructive" role="alert">{hintSaveError}</p>}
       </div>,
       document.body,
     )}
