@@ -163,6 +163,7 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
           <button className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHint} type="button">Dismiss</button>
           <button className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={dismissHintPermanently} type="button">Don't show this again</button>
         </div>
+        {hintSaveError && <p className="mt-2 text-xs text-destructive" role="alert">{hintSaveError}</p>}
       </div>,
       document.body,
     )}
