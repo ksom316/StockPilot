@@ -353,17 +353,17 @@ begin
       'products.view','products.manage','inventory.view','inventory.adjust',
       'sales.view','sales.record','customers.view','customers.create','customers.manage',
       'purchasing.view','purchasing.record','purchasing.manage',
-      'finance.view','finance.manage','analytics.view','ai_analyst.view'
+      'finance.view','finance.manage','analytics.view','ai_analyst.view','team.manage'
     ) then
       raise exception 'An invalid permission was supplied' using errcode = '22023';
     end if;
 
-    if v_actor = 'manager' and not exists (
+    if v_actor = 'manager' and (v_item.key = 'team.manage' or not exists (
       select 1 from public.team_manager_delegatable_permissions delegation
       where delegation.business_id = p_business_id
         and delegation.permission_key = v_item.key
         and delegation.enabled
-    ) then
+    )) then
       raise exception 'The owner has not authorised you to change this permission' using errcode = '42501';
     end if;
 
