@@ -56,7 +56,7 @@ function PermissionEditor({ businessId, userId, memberName, callerRole, data }: 
         const canEdit = callerRole === "owner" || item.managerDelegatable
         return <label key={item.key} className={`flex items-start gap-2 rounded-md border border-border p-2 text-sm ${canEdit ? "" : "opacity-60"}`}>
           <input className={inputClass} checked={draft[item.key] ?? item.allowed} disabled={!canEdit || save.isPending} onChange={(event) => { setDraft((current) => ({ ...current, [item.key]: event.target.checked })); setResetKeys((current) => current.filter((key) => key !== item.key)); setMessage("") }} type="checkbox" />
-          <span className="min-w-0"><span className="block font-medium">{item.label}</span><span className="text-xs text-muted-foreground">{item.overridden ? "Custom setting" : "Role default"}{callerRole === "manager" && !item.managerDelegatable ? " · Owner controls this" : ""}</span></span>
+          <span className="min-w-0"><span className="block font-medium">{item.label}</span><span className="text-xs text-muted-foreground">{item.overridden ? "Individual override" : "Inherited from role"}{callerRole === "manager" && !item.managerDelegatable ? " · Owner controls this" : ""}</span></span>
         </label>
       })}
     </div>
