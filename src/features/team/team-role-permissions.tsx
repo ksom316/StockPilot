@@ -37,7 +37,7 @@ export function TeamRolePermissions({ businessId }: { businessId: string }) {
       {query.isError && <p className="mt-4 text-sm text-destructive" role="alert">{query.error instanceof Error ? query.error.message : "Role permissions are unavailable."}</p>}
       {query.data && <div className="mt-4 grid gap-3 lg:grid-cols-3">
         {query.data.roles.map((item) => (
-          <RoleEditor key={item.role} businessId={businessId} initial={item} />
+          <RoleEditor key={`${item.role}:${JSON.stringify(item.permissions)}`} businessId={businessId} initial={item} />
         ))}
       </div>}
     </section>
@@ -48,14 +48,17 @@ function RoleEditor({ businessId, initial }: { businessId: string; initial: Role
   const client = useQueryClient()
   const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(initial.permissions.map((item) => [item.key, item.allowed])))
   const [message, setMessage] = useState("")
-  const changed = useMemo(() => initial.permissions.some((item) => draft[item.key] !== item.allowed), [draft, initial.permissions])
+  const [resetKeys, setResetKeys] = useState<string[]>([])
+  const changed = useMemo(() => initial.permissions.some((item) => resetKeys.includes(item.key) || draft[item.key] !== item.allowed), [draft, initial.permissions, resetKeys])
 
   const save = useMutation({
     mutationFn: async () => {
       if (!supabase) throw new Error("Team permissions are not configured.")
-      const changes = Object.fromEntries(initial.permissions
-        .filter((item) => draft[item.key] !== item.allowed)
-        .map((item) => [item.key, draft[item.key]]))
+      const changes: Record<string, boolean | null> = {}
+      for (const item of initial.permissions) {
+        if (resetKeys.includes(item.key)) changes[item.key] = null
+        else if (draft[item.key] !== item.allowed) changes[item.key] = draft[item.key]
+      }
       const { error } = await supabase.rpc("set_team_role_permissions", {
         p_business_id: businessId,
         p_role: initial.role,
@@ -65,6 +68,7 @@ function RoleEditor({ businessId, initial }: { businessId: string; initial: Role
     },
     onSuccess: async () => {
       setMessage("Role permissions saved.")
+      setResetKeys([])
       await client.invalidateQueries({ queryKey: ["team-role-permissions", businessId] })
       await client.invalidateQueries({ queryKey: ["team-member-permissions", businessId] })
     },
@@ -82,7 +86,7 @@ function RoleEditor({ businessId, initial }: { businessId: string; initial: Role
               className="mt-0.5 size-4 rounded border-border accent-primary"
               checked={draft[item.key] ?? item.allowed}
               disabled={save.isPending}
-              onChange={(event) => { setDraft((current) => ({ ...current, [item.key]: event.target.checked })); setMessage("") }}
+              onChange={(event) => { setDraft((current) => ({ ...current, [item.key]: event.target.checked })); setResetKeys((current) => current.filter((key) => key !== item.key)); setMessage("") }}
               type="checkbox"
             />
             <span className="min-w-0">
@@ -98,11 +102,12 @@ function RoleEditor({ businessId, initial }: { businessId: string; initial: Role
           disabled={save.isPending || !initial.permissions.some((item) => item.overridden)}
           onClick={() => {
             setDraft(Object.fromEntries(initial.permissions.map((item) => [item.key, item.defaultAllowed])))
-            setMessage("Reset the draft. Save to restore the starting defaults.")
+            setResetKeys(initial.permissions.filter((item) => item.overridden).map((item) => item.key))
+            setMessage("")
           }}
           size="sm"
           variant="outline"
-        >Reset draft</Button>
+        >Reset to starting defaults</Button>
       </div>
       {message && <p className="mt-2 text-xs text-muted-foreground" role="status">{message}</p>}
     </details>
