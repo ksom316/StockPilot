@@ -6,15 +6,17 @@ import { HomePage } from "@/pages/home-page"
 import { createAuthValue, testSession, TestAuthProvider } from "@/test/auth-test-utils"
 
 describe("HomePage", () => {
-  it("communicates the product direction and exposes public actions", () => {
+  it("communicates current Basis capabilities and exposes public actions", () => {
     render(<TestAuthProvider value={createAuthValue()}><MemoryRouter><HomePage /></MemoryRouter></TestAuthProvider>)
     expect(screen.getByRole("heading", { name: /know what is happening/i })).toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: /get started/i })[0]).toHaveAttribute("href", "/signup")
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login")
     expect(screen.getByRole("heading", { name: /built around how a business actually runs/i })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: /built for products, services, or both/i })).toBeInTheDocument()
-    expect(screen.getByText(/service management is part of our upcoming product direction/i)).toBeInTheDocument()
-    expect(screen.getByText(/these service workflows are planned additions/i)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: /your business. your people. your rules./i })).toBeInTheDocument()
+    expect(screen.getByText(/switch between businesses or create another workspace/i)).toBeInTheDocument()
+    expect(screen.getByText(/set default permissions for roles/i)).toBeInTheDocument()
+    expect(screen.getByText(/notification centre and navigation drawer/i)).toBeInTheDocument()
+    expect(screen.getByText("Production")).toBeInTheDocument()
     expect(screen.getByLabelText("Basis product preview")).toBeInTheDocument()
     expect(screen.getByText("Recorded data")).toBeInTheDocument()
     expect(screen.getByText("Optional AI explanation")).toBeInTheDocument()
